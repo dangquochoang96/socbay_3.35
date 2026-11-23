@@ -69,6 +69,7 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
           children: [
             _buildProductHeader(),
             const SizedBox(height: 20),
+            _buildFilterCoresCard(),
             _buildMachineInfoCard(),
             if (state is MachineDetailScreenLoadedState &&
                 state.orderRentModel.isNotEmpty)
@@ -89,9 +90,6 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
             _bloc.order.product!.images![0].link == null)
         ? ""
         : "$protocol${AppConfig.instance.values.apiUrl}${_bloc.order.product!.images![0].link!}";
-
-    final filterCores = _bloc.order.productFilterCoresModel;
-    final hasFilterCores = filterCores != null && filterCores.isNotEmpty;
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -141,164 +139,429 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
               fontWeight: FontWeight.bold,
             ),
           ),
-          if (hasFilterCores) ...[
-            const SizedBox(height: 16),
-            const Divider(height: 1),
-            const SizedBox(height: 12),
-            InkWell(
-              onTap: () {
-                setState(() {
-                  _isFilterCoresExpanded = !_isFilterCoresExpanded;
-                });
-              },
-              borderRadius: BorderRadius.circular(8),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                decoration: BoxDecoration(
-                  color: ColorUtil.bangladeshGreen.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.tune,
-                          size: 18,
-                          color: ColorUtil.bangladeshGreen,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          "Danh sách lõi lọc sản phẩm (${filterCores.length})",
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            color: ColorUtil.bangladeshGreen,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Icon(
-                      _isFilterCoresExpanded
-                          ? Icons.keyboard_arrow_up
-                          : Icons.keyboard_arrow_down,
-                      color: ColorUtil.bangladeshGreen,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            if (_isFilterCoresExpanded) ...[
-              const SizedBox(height: 12),
-              ListView.separated(
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                itemCount: filterCores.length,
-                separatorBuilder: (_, _) => const Divider(height: 16),
-                itemBuilder: (context, index) {
-                  return _buildProductFilterCoreItem(filterCores[index]);
-                },
-              ),
-            ],
-          ],
         ],
       ),
     );
   }
 
-  Widget _buildProductFilterCoreItem(ProductFilterCoresModel core) {
-    String coreImgUrl = (core.image == null || core.image!.isEmpty)
+  Widget _buildFilterCoresCard() {
+    final filterCores = _bloc.order.productFilterCoresModel;
+    if (filterCores == null || filterCores.isEmpty) {
+      return const SizedBox.shrink();
+    }
+
+    final DateTime today = DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+    );
+    DateTime? earliestUpcomingDate;
+    for (final core in filterCores) {
+      final parsedEnd = _parseCoreDate(core.endTime);
+      if (parsedEnd != null &&
+          !parsedEnd.isBefore(today) &&
+          (earliestUpcomingDate == null ||
+              parsedEnd.isBefore(earliestUpcomingDate))) {
+        earliestUpcomingDate = parsedEnd;
+      }
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.05),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          InkWell(
+            onTap: () {
+              setState(() {
+                _isFilterCoresExpanded = !_isFilterCoresExpanded;
+              });
+            },
+            borderRadius: _isFilterCoresExpanded
+                ? const BorderRadius.only(
+                    topLeft: Radius.circular(16),
+                    topRight: Radius.circular(16),
+                  )
+                : BorderRadius.circular(16),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              decoration: BoxDecoration(
+                color: ColorUtil.bangladeshGreen,
+                borderRadius: _isFilterCoresExpanded
+                    ? const BorderRadius.only(
+                        topLeft: Radius.circular(16),
+                        topRight: Radius.circular(16),
+                      )
+                    : BorderRadius.circular(16),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    "Danh sách lõi lọc sản phẩm",
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.2),
+                          borderRadius: BorderRadius.circular(20),
+                        ),
+                        child: Text(
+                          "${filterCores.length} lõi",
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      Icon(
+                        _isFilterCoresExpanded
+                            ? Icons.keyboard_arrow_up_rounded
+                            : Icons.keyboard_arrow_down_rounded,
+                        size: 22,
+                        color: Colors.white,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_isFilterCoresExpanded)
+            ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              itemCount: filterCores.length,
+              separatorBuilder: (_, _) => Divider(
+                height: 1,
+                indent: 14,
+                endIndent: 14,
+                color: Colors.grey.shade200,
+              ),
+              itemBuilder: (context, index) {
+                return _buildProductFilterCoreItem(
+                  filterCores[index],
+                  index + 1,
+                  today: today,
+                  earliestUpcomingDate: earliestUpcomingDate,
+                );
+              },
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildProductFilterCoreItem(
+    ProductFilterCoresModel core,
+    int coreNumber, {
+    required DateTime today,
+    DateTime? earliestUpcomingDate,
+  }) {
+    final String coreImgUrl = (core.image == null || core.image!.isEmpty)
         ? ""
         : core.image!.startsWith("http")
         ? core.image!
         : "$protocol${AppConfig.instance.values.apiUrl}${core.image!}";
+    final String coreName = (core.name ?? '').trim().isNotEmpty
+        ? core.name!.trim()
+        : "Lõi lọc $coreNumber";
+    final String rawReplacementTime = (core.replacementTime ?? '').trim();
+    final String cycleText = rawReplacementTime.isNotEmpty
+        ? (int.tryParse(rawReplacementTime) != null
+              ? "$rawReplacementTime tháng"
+              : rawReplacementTime)
+        : "Chưa cài đặt";
+    final String startDateFormatted = _formatDate(core.startTime);
+    final String lastDateText = startDateFormatted.isNotEmpty
+        ? startDateFormatted
+        : "Chưa có";
+    final String endDateFormatted = _formatDate(core.endTime);
+    final String nextDateText = endDateFormatted.isNotEmpty
+        ? endDateFormatted
+        : "Chưa có";
+    final DateTime? parsedEndDate = _parseCoreDate(core.endTime);
+    final bool isOverdue =
+        parsedEndDate != null && parsedEndDate.isBefore(today);
+    final bool isNearestNextDate =
+        !isOverdue &&
+        earliestUpcomingDate != null &&
+        parsedEndDate != null &&
+        parsedEndDate.year == earliestUpcomingDate.year &&
+        parsedEndDate.month == earliestUpcomingDate.month &&
+        parsedEndDate.day == earliestUpcomingDate.day;
 
-    return Row(
-      children: [
-        if (coreImgUrl.isNotEmpty)
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: ImageUtil.loadNetWorkImage(
-              url: coreImgUrl,
-              width: 44,
-              height: 44,
-            ),
-          )
-        else
-          Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Colors.grey[200],
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: const Icon(
-              Icons.filter_alt_outlined,
-              size: 22,
-              color: Colors.grey,
-            ),
-          ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final Color nextBgColor = isOverdue
+        ? const Color(0xFFFEF2F2)
+        : isNearestNextDate
+        ? const Color(0xFFFFF7ED)
+        : ColorUtil.bangladeshGreen.withValues(alpha: 0.08);
+    final Color nextBorderColor = isOverdue
+        ? const Color(0xFFFECACA)
+        : isNearestNextDate
+        ? const Color(0xFFFB923C)
+        : ColorUtil.bangladeshGreen.withValues(alpha: 0.2);
+    final Color nextTextColor = isOverdue
+        ? const Color(0xFFDC2626)
+        : isNearestNextDate
+        ? const Color(0xFFEA580C)
+        : ColorUtil.raisinBlack;
+    final Color nextIconColor = isOverdue
+        ? const Color(0xFFDC2626)
+        : isNearestNextDate
+        ? const Color(0xFFEA580C)
+        : ColorUtil.bangladeshGreen;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Text(
-                core.name ?? "Lõi lọc",
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.bold,
-                  color: ColorUtil.raisinBlack,
+              Container(
+                constraints: const BoxConstraints(minWidth: 48),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: ColorUtil.bangladeshGreen.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  "Lõi $coreNumber",
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.bold,
+                    color: ColorUtil.bangladeshGreen,
+                  ),
                 ),
               ),
-              if (core.replacementTime != null &&
-                  core.replacementTime!.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    "Hạn thay thế: ${core.replacementTime}",
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  coreName,
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: ColorUtil.raisinBlack,
                   ),
                 ),
-              if (core.startTime != null || core.endTime != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    "Thời gian: ${_formatTimeRange(core.startTime, core.endTime)}",
-                    style: TextStyle(fontSize: 12, color: Colors.grey[600]),
+              ),
+              if (coreImgUrl.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                GestureDetector(
+                  onTap: () => _showFullImageDialog(coreImgUrl, coreName),
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(6),
+                    child: ImageUtil.loadNetWorkImage(
+                      url: coreImgUrl,
+                      width: 34,
+                      height: 34,
+                    ),
                   ),
                 ),
+              ],
             ],
           ),
-        ),
-      ],
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Icon(
+                Icons.history_rounded,
+                size: 13,
+                color: Colors.grey.shade600,
+              ),
+              const SizedBox(width: 4),
+              Expanded(
+                child: Text(
+                  "Thay gần nhất: $lastDateText",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: Colors.grey.shade700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.grey.shade100,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: Colors.grey.shade300),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.autorenew_rounded,
+                        size: 13,
+                        color: Colors.grey.shade600,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        "Chu kỳ: $cycleText",
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          color: Colors.grey.shade700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: nextBgColor,
+                    borderRadius: BorderRadius.circular(6),
+                    border: Border.all(color: nextBorderColor),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.event_available_outlined,
+                        size: 13,
+                        color: nextIconColor,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        "Thay tiếp: $nextDateText",
+                        maxLines: 1,
+                        softWrap: false,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: (isOverdue || isNearestNextDate)
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: nextTextColor,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
+  void _showFullImageDialog(String imageUrl, String title) {
+    showDialog(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (dialogContext) {
+        return Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.all(16),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.network(
+                    imageUrl,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) => const Icon(
+                      Icons.broken_image_outlined,
+                      color: Colors.white,
+                      size: 48,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: 8,
+                right: 8,
+                child: InkWell(
+                  onTap: () => Navigator.pop(dialogContext),
+                  borderRadius: BorderRadius.circular(20),
+                  child: Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.close,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  DateTime? _parseCoreDate(String? dateStr) {
+    if (dateStr == null || dateStr.isEmpty || dateStr.contains("-0001")) {
+      return null;
+    }
+    try {
+      final parsed =
+          DateTime.tryParse(dateStr) ??
+          DateFormat("dd/MM/yyyy").tryParse(dateStr.trim());
+      if (parsed != null) {
+        return DateTime(parsed.year, parsed.month, parsed.day);
+      }
+    } catch (_) {}
+    return null;
+  }
+
   String _formatDate(String? dateStr) {
+    final parsed = _parseCoreDate(dateStr);
+    if (parsed != null) {
+      return DateFormat("dd/MM/yyyy").format(parsed);
+    }
     if (dateStr == null || dateStr.isEmpty || dateStr.contains("-0001")) {
       return "";
     }
-    try {
-      final parsed = DateTime.tryParse(dateStr);
-      if (parsed != null) {
-        return DateFormat("dd/MM/yyyy").format(parsed);
-      }
-    } catch (_) {}
     return dateStr;
-  }
-
-  String _formatTimeRange(String? startTime, String? endTime) {
-    final start = _formatDate(startTime);
-    final end = _formatDate(endTime);
-    if (start.isNotEmpty && end.isNotEmpty) {
-      return "$start - $end";
-    }
-    return start.isNotEmpty ? start : end;
   }
 
   Widget _buildInfoRow(

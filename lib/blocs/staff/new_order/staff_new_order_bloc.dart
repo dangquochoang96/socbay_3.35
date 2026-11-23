@@ -217,7 +217,7 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
     try {
       if (event.productId == 0) {
         if (event.newProductId != null && event.newProductId != 0) {
-          var queryParams = {
+          final Map<String, dynamic> orderBody = {
             'user_id': taskModel?.customer?.id.toString() ?? "0",
             'listProducts': event.newProductId.toString(),
             'price': '0',
@@ -233,9 +233,12 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
             'staff': App.instance.userApp?.id.toString() ?? '',
             'sale_id': taskModel?.saleId?.toString(),
             if (isTaskLongDistance) 'is_long_distance': '1',
+            if (event.productFilterCores != null &&
+                event.productFilterCores!.isNotEmpty)
+              'product_filter_cores': event.productFilterCores,
           };
           if (isRent) {
-            queryParams.addAll({
+            orderBody.addAll({
               'type': '3',
               'monthly_rent': event.monthlyRent.toString(),
               'rental_period': event.rentalPeriod.toString(),
@@ -245,12 +248,13 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
               ).format(event.rentalEndDate),
             });
           }
-          var url = AppConfig.instance.apiUri(
-            ApiEndpoints.orderCreate,
-            queryParams,
-          );
+          var url = AppConfig.instance.apiUri(ApiEndpoints.orderCreate);
 
-          var res = await http.post(url);
+          var res = await http.post(
+            url,
+            body: json.encode(orderBody),
+            headers: {'Content-type': 'application/json'},
+          );
           if (res.statusCode == HttpStatus.ok) {
             var l = Map<String, dynamic>.from(json.decode(res.body));
             LoggerUtil.log(jsonEncode(l));
@@ -367,7 +371,7 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
           'quantity': listQuantities,
           'coreNumbers': listCoreNumbers,
           if (listReplacementTime.any((e) => e.isNotEmpty))
-            'replacement_time': listReplacementTime,
+            'replacement_time': listReplacementTime.join(','),
           "images": images,
           'sale_id': taskModel?.saleId?.toString() ?? event.saleId.toString(),
           if ((event.machineSellerId ?? taskModel?.machineSellerId ?? '')

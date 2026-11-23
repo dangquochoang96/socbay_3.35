@@ -500,21 +500,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                                 TextSpan(
-                                  text:
-                                      _bloc.orderFilterCore.any(
-                                        (element) =>
-                                            element.orderId ==
-                                            machine.id?.toString(),
-                                      )
-                                      ? (_bloc.orderFilterCore
-                                                .firstWhere(
-                                                  (element) =>
-                                                      element.orderId ==
-                                                      machine.id?.toString(),
-                                                )
-                                                .replaceDatePromise ??
-                                            "")
-                                      : "",
+                                  text: _getMachineNextReplacementDate(machine),
                                   style: const TextStyle(
                                     color: Colors.red,
                                     fontWeight: FontWeight.normal,
@@ -536,6 +522,32 @@ class _HomeScreenState extends State<HomeScreen> {
         ),
       ),
     );
+  }
+
+  String _getMachineNextReplacementDate(OrderModel machine) {
+    final cores = machine.productFilterCoresModel ?? [];
+    DateTime? earliestDate;
+    for (final core in cores) {
+      final raw = (core.endTime ?? '').trim();
+      if (raw.isEmpty || raw.contains('-0001')) continue;
+      final parsed =
+          DateTime.tryParse(raw) ?? DateFormat('dd/MM/yyyy').tryParse(raw);
+      if (parsed == null) continue;
+      final dateOnly = DateTime(parsed.year, parsed.month, parsed.day);
+      if (earliestDate == null || dateOnly.isBefore(earliestDate)) {
+        earliestDate = dateOnly;
+      }
+    }
+    if (earliestDate != null) {
+      return DateFormat('dd/MM/yyyy').format(earliestDate);
+    }
+
+    for (final element in _bloc.orderFilterCore) {
+      if (element.orderId == machine.id?.toString()) {
+        return element.replaceDatePromise ?? '';
+      }
+    }
+    return '';
   }
 
   Widget _buildSummary() {

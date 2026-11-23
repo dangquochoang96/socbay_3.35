@@ -34,6 +34,7 @@ class StaffCreateOrderEvent extends StaffNewOrderEvent {
   double? cashAmount;
   double? transferAmount;
   String? machineSellerId;
+  List<Map<String, dynamic>>? productFilterCores;
   StaffCreateOrderEvent(
     this.productId,
     this.newProductId,
@@ -59,6 +60,7 @@ class StaffCreateOrderEvent extends StaffNewOrderEvent {
     this.cashAmount,
     this.transferAmount,
     this.machineSellerId,
+    this.productFilterCores,
   });
 }
 

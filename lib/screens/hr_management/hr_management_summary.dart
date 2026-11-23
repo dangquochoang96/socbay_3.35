@@ -885,10 +885,16 @@ class _HRManagementSummaryScreenState extends State<HRManagementSummaryScreen>
           userInfoProfile?.totalIncome ?? profile?.totalIncome ?? '0',
         ) ??
         0;
+    final monthlyBonus =
+        double.tryParse(
+          userInfoProfile?.monthlyBonus ?? profile?.monthlyBonus ?? '0',
+        ) ??
+        0;
 
     final netSalary =
         calculatedBasicSalary +
         totalBonus +
+        monthlyBonus +
         allowance -
         bhxhAmount -
         totalAdvance +
@@ -952,6 +958,12 @@ class _HRManagementSummaryScreenState extends State<HRManagementSummaryScreen>
                     _buildPayrollRow(
                       'Thưởng KPI',
                       _formatCurrency(totalBonus.round()),
+                      color: Colors.green.shade600,
+                    ),
+                  if (monthlyBonus > 0)
+                    _buildPayrollRow(
+                      'Thưởng nóng',
+                      _formatCurrency(monthlyBonus.round()),
                       color: Colors.green.shade600,
                     ),
                   if (allowance > 0)

@@ -1,4 +1,5 @@
 import 'package:socbay/data/model/machine_model.dart';
+import 'package:socbay/data/model/order_model.dart';
 import 'package:socbay/data/model/product_image.dart';
 
 class ProductModel {
@@ -17,6 +18,7 @@ class ProductModel {
   final List<ProductImage>? images;
   final MachineModel? machineModel;
   final String? address;
+  final List<ProductFilterCoresModel>? productFilterCores;
 
   ProductModel({
     this.id,
@@ -35,6 +37,7 @@ class ProductModel {
     this.machineModel,
     this.address,
     this.images,
+    this.productFilterCores,
   });
 
   factory ProductModel.fromJson(Map<String, dynamic> json) => ProductModel(
@@ -58,6 +61,10 @@ class ProductModel {
     images: (json['product_images'] as List<dynamic>?)
         ?.map((e) => ProductImage.fromJson(e as Map<String, dynamic>))
         .toList(),
+    productFilterCores: (json['product_filter_cores'] as List<dynamic>?)
+        ?.whereType<Map<String, dynamic>>()
+        .map((e) => ProductFilterCoresModel.fromJson(e))
+        .toList(),
   );
 
   Map<String, dynamic> toJson() => {
@@ -74,5 +81,6 @@ class ProductModel {
     'updated_at': updatedAt,
     'product_images': images,
     'address': address,
+    'product_filter_cores': productFilterCores,
   };
 }

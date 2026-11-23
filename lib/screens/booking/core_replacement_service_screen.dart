@@ -1464,46 +1464,188 @@ class _CoreReplacementServiceScreenState
     );
   }
 
+  DateTime? _parseScheduleDate(String? rawDate) {
+    final text = (rawDate ?? '').trim();
+    if (text.isEmpty || text.contains('-0001')) return null;
+    try {
+      final parsed =
+          DateTime.tryParse(text) ?? DateFormat('dd/MM/yyyy').tryParse(text);
+      if (parsed != null) {
+        return DateTime(parsed.year, parsed.month, parsed.day);
+      }
+    } catch (_) {}
+    return null;
+  }
+
   Widget _buildUpdateCard() {
+    final items = (_bloc.orderDetailModel?.orderFilterCoresModel ?? [])
+        .where((item) => (item.replaceDatePromise ?? '').trim().isNotEmpty)
+        .toList();
+    if (items.isEmpty) return const SizedBox.shrink();
+
+    final DateTime today = DateTime(
+      DateTime.now().year,
+      DateTime.now().month,
+      DateTime.now().day,
+    );
+    DateTime? earliestUpcomingDate;
+    for (final item in items) {
+      final parsed = _parseScheduleDate(item.replaceDatePromise);
+      if (parsed != null &&
+          !parsed.isBefore(today) &&
+          (earliestUpcomingDate == null ||
+              parsed.isBefore(earliestUpcomingDate))) {
+        earliestUpcomingDate = parsed;
+      }
+    }
+
     return _buildCard(
       title: "Lịch thay lõi tiếp theo",
       icon: Icons.event_repeat_outlined,
-      child: Column(
-        children: [
-          if (_bloc.orderDetailModel?.orderFilterCoresModel != null)
-            for (var item in _bloc.orderDetailModel!.orderFilterCoresModel!)
-              if (item.replaceDatePromise != "")
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 12.0),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 3,
-                        child: Text(
-                          item.name ?? "",
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                      Expanded(
-                        flex: 2,
-                        child: Text(
-                          item.replaceDatePromise ?? "",
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                            color: ColorUtil.bangladeshGreen,
-                          ),
-                          textAlign: TextAlign.right,
-                        ),
-                      ),
-                    ],
-                  ),
+      child: ListView.separated(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        itemCount: items.length,
+        separatorBuilder: (_, _) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Divider(height: 1, color: Colors.grey.shade200),
+        ),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          final String coreName = (item.name ?? '').trim();
+          final String rawRt = (item.replacementTime ?? '').trim();
+          final bool hasCycle = rawRt.isNotEmpty;
+          final String cycleText = int.tryParse(rawRt) != null
+              ? "$rawRt tháng"
+              : rawRt;
+
+          final DateTime? parsedNext = _parseScheduleDate(
+            item.replaceDatePromise,
+          );
+          final String nextDateText = parsedNext != null
+              ? DateFormat('dd/MM/yyyy').format(parsedNext)
+              : (item.replaceDatePromise ?? '').trim();
+          final bool isOverdue =
+              parsedNext != null && parsedNext.isBefore(today);
+          final bool isNearestNextDate =
+              !isOverdue &&
+              earliestUpcomingDate != null &&
+              parsedNext != null &&
+              parsedNext.year == earliestUpcomingDate.year &&
+              parsedNext.month == earliestUpcomingDate.month &&
+              parsedNext.day == earliestUpcomingDate.day;
+
+          final Color nextBgColor = isOverdue
+              ? const Color(0xFFFEF2F2)
+              : isNearestNextDate
+              ? const Color(0xFFFFF7ED)
+              : ColorUtil.bangladeshGreen.withValues(alpha: 0.08);
+          final Color nextBorderColor = isOverdue
+              ? const Color(0xFFFECACA)
+              : isNearestNextDate
+              ? const Color(0xFFFB923C)
+              : ColorUtil.bangladeshGreen.withValues(alpha: 0.2);
+          final Color nextTextColor = isOverdue
+              ? const Color(0xFFDC2626)
+              : isNearestNextDate
+              ? const Color(0xFFEA580C)
+              : ColorUtil.raisinBlack;
+          final Color nextIconColor = isOverdue
+              ? const Color(0xFFDC2626)
+              : isNearestNextDate
+              ? const Color(0xFFEA580C)
+              : ColorUtil.bangladeshGreen;
+
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                coreName,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: ColorUtil.raisinBlack,
                 ),
-        ],
+              ),
+              const SizedBox(height: 8),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  children: [
+                    if (hasCycle) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.grey.shade100,
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(color: Colors.grey.shade300),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.autorenew_rounded,
+                              size: 13,
+                              color: Colors.grey.shade600,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              "Chu kỳ: $cycleText",
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: Colors.grey.shade700,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: nextBgColor,
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(color: nextBorderColor),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.event_available_outlined,
+                            size: 13,
+                            color: nextIconColor,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            "Thay tiếp: $nextDateText",
+                            maxLines: 1,
+                            softWrap: false,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: (isOverdue || isNearestNextDate)
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                              color: nextTextColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

@@ -132,7 +132,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
         );
     }
     _hadReplacementCores = _hasReplacementCores;
-    if (_hadReplacementCores) {
+    if (_hadReplacementCores && !_isMachineInstallTask && !_isCoreConfigTask) {
       _populateDefaultMaintainSchedule(dateDefault);
     }
     _picker = ImagePicker();
@@ -224,7 +224,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
 
   bool get _isCoreConfigTask {
     final type = _currentTaskType;
-    return type == 2 || type == 3;
+    return type == 1 || type == 2 || type == 3;
   }
 
   int _getNextAvailableCoreNumber() {
@@ -291,17 +291,110 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       ..add(comboRow);
   }
 
+  String _lastSyncedNewMachineName = '';
+
   void _syncMaintainScheduleWithReplacementCores() {
     final bool hasCores = _hasReplacementCores;
     if (hasCores != _hadReplacementCores) {
       _hadReplacementCores = hasCores;
       if (!hasCores) {
         lstKeyValueMaintainCores.clear();
-      } else if (lstKeyValueMaintainCores.isEmpty) {
+      } else if (lstKeyValueMaintainCores.isEmpty &&
+          !_isMachineInstallTask &&
+          !_isCoreConfigTask) {
         _populateDefaultMaintainSchedule();
       }
     }
     _syncMaintainCoresFromProductFilterCores();
+    _syncMaintainCoresFromSelectedNewMachine();
+  }
+
+  ProductModel? _getSelectedNewMachineProduct() {
+    final String selectedName = currentSelectedProductAllValue.text.trim();
+    if (selectedName.isEmpty) return null;
+    for (final item in _listProductsAll) {
+      if ((item.name ?? '').trim() == selectedName) {
+        return item;
+      }
+    }
+    return null;
+  }
+
+  void _refreshNewMachineMaintainDates() {
+    if (!_isMachineInstallTask) return;
+    final selectedProduct = _getSelectedNewMachineProduct();
+    final List<ProductFilterCoresModel> cores =
+        selectedProduct?.productFilterCores ?? [];
+    if (cores.isEmpty) return;
+    final String fallbackDate = DateTime.now()
+        .add(const Duration(days: 183))
+        .toDateString(format: "dd/MM/yyyy");
+
+    for (final row in lstKeyValueMaintainCores) {
+      if (row.isOtherService || row.selectedCores.isEmpty) continue;
+      final int coreNumber = row.selectedCores.first;
+      if (coreNumber < 1 || coreNumber > cores.length) continue;
+      final core = cores[coreNumber - 1];
+      final String? effectiveTime =
+          _editedCoreReplacementMonths[coreNumber]?.toString() ??
+          core.replacementTime;
+      final DateTime? nextDate = _calculateNextDateFromReplacementTime(
+        effectiveTime,
+      );
+      row.value.text = nextDate != null
+          ? nextDate.toDateString(format: "dd/MM/yyyy")
+          : fallbackDate;
+    }
+  }
+
+  void _syncMaintainCoresFromSelectedNewMachine() {
+    if (!_isMachineInstallTask) return;
+    final String selectedName = currentSelectedProductAllValue.text.trim();
+    if (selectedName.isEmpty) {
+      if (_lastSyncedNewMachineName.isNotEmpty) {
+        _lastSyncedNewMachineName = '';
+        _editedCoreReplacementMonths.clear();
+        lstKeyValueMaintainCores.clear();
+      }
+      return;
+    }
+
+    final selectedProduct = _getSelectedNewMachineProduct();
+    if (selectedProduct == null || selectedProduct.id == null) return;
+    if (selectedName == _lastSyncedNewMachineName) return;
+
+    _lastSyncedNewMachineName = selectedName;
+    _editedCoreReplacementMonths.clear();
+    final List<ProductFilterCoresModel> cores =
+        selectedProduct.productFilterCores ?? [];
+    final String fallbackDate = DateTime.now()
+        .add(const Duration(days: 183))
+        .toDateString(format: "dd/MM/yyyy");
+
+    lstKeyValueMaintainCores.clear();
+    for (int i = 0; i < cores.length; i++) {
+      final core = cores[i];
+      final int coreNumber = i + 1;
+      final DateTime? nextDate = _calculateNextDateFromReplacementTime(
+        core.replacementTime,
+      );
+      final String dateStr = nextDate != null
+          ? nextDate.toDateString(format: "dd/MM/yyyy")
+          : fallbackDate;
+      final String rawCoreName = (core.name ?? '').trim();
+      final String coreLabel = rawCoreName.isNotEmpty
+          ? "Lõi số $coreNumber: $rawCoreName"
+          : "Lõi số $coreNumber";
+      lstKeyValueMaintainCores.add(
+        KeyValue(
+          TextEditingController(text: coreLabel),
+          TextEditingController(text: dateStr),
+          null,
+          [coreNumber],
+          false,
+        ),
+      );
+    }
   }
 
   DateTime _addMonths(DateTime date, int months) {
@@ -374,7 +467,10 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
               row.key.text.trim().isNotEmpty,
         )
         .toList();
-    if (selectedCoreRows.isEmpty) return;
+    if (selectedCoreRows.isEmpty) {
+      lstKeyValueMaintainCores.removeWhere((row) => !row.isOtherService);
+      return;
+    }
 
     final String fallbackDate = DateTime.now()
         .add(const Duration(days: 183))
@@ -396,7 +492,18 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
         [...row.selectedCores],
         false,
       );
-      maintainRow.key.text = maintainRow.corePositionLabel;
+      final sortedCores = [...row.selectedCores]..sort();
+      final coreLabels = sortedCores.map((c) {
+        final String coreName = (c >= 1 && c <= productCores.length)
+            ? (productCores[c - 1].name ?? '').trim()
+            : '';
+        return coreName.isNotEmpty ? "Lõi số $c: $coreName" : "Lõi số $c";
+      }).toList();
+      maintainRow.key.text = coreLabels.isNotEmpty
+          ? coreLabels.join(', ')
+          : (row.key.text.trim().isNotEmpty
+                ? row.key.text.trim()
+                : maintainRow.corePositionLabel);
       syncedCoreRows.add(maintainRow);
     }
 
@@ -450,6 +557,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
 
   void _syncSelectedMachineToCoreTable() {
     if (!_isMachineInstallTask) return;
+    _syncMaintainCoresFromSelectedNewMachine();
     final String machineName = _getSelectedMachineName();
     final String defaultPrice = "0".toVND();
     final String? defaultCoreName = _getDefaultCoreName();
@@ -648,6 +756,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       setState(() {
         _isLoading = _bloc.isLoading;
         _syncMaintainCoresFromProductFilterCores();
+        _syncMaintainCoresFromSelectedNewMachine();
       });
     }
     if (state is StaffNewOrderGetListProductsAllSuccessState) {
@@ -658,6 +767,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       setState(() {
         _isLoading = _bloc.isLoading;
         _syncMaintainCoresFromProductFilterCores();
+        _syncMaintainCoresFromSelectedNewMachine();
       });
     }
     if (state is StaffCreateOrderCoresFailState) {
@@ -665,6 +775,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       setState(() {
         _isLoading = _bloc.isLoading;
         _syncMaintainCoresFromProductFilterCores();
+        _syncMaintainCoresFromSelectedNewMachine();
       });
     }
     if (state is StaffCreateOrderCoresSuccessState) {
@@ -688,6 +799,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       setState(() {
         _isLoading = _bloc.isLoading;
         _syncMaintainCoresFromProductFilterCores();
+        _syncMaintainCoresFromSelectedNewMachine();
       });
     }
     if (state is ServiceScreenUploadImageSuccessState) {
@@ -697,6 +809,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       setState(() {
         _isLoading = _bloc.isLoading;
         _syncMaintainCoresFromProductFilterCores();
+        _syncMaintainCoresFromSelectedNewMachine();
       });
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Ảnh đã được lưu thành công!')),
@@ -984,8 +1097,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                     ),
                   ],
                 ),
-                _itemFilterCoreMaintainTable(),
                 _buildSelectedMachineCoresSection(),
+                if (!_isCoreConfigTask) _itemFilterCoreMaintainTable(),
                 _buildCard(
                   children: [
                     _buildSectionTitle('Thanh toán', Icons.payment_outlined),
@@ -1654,6 +1767,23 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                       _syncSelectedMachineToCoreTable();
                       List<OrderFilterCoreModel> lst1 = [];
                       List<OrderFilterCoreModel> lst2 = [];
+                      final List<ProductFilterCoresModel> maintainSourceCores =
+                          (_currentSelectedProductValue == 0 &&
+                              _isMachineInstallTask)
+                          ? (_getSelectedNewMachineProduct()
+                                    ?.productFilterCores ??
+                                [])
+                          : (_currentSelectedProductValue != 0
+                                ? (_listProducts
+                                          .firstWhere(
+                                            (p) =>
+                                                p.id ==
+                                                _currentSelectedProductValue,
+                                            orElse: () => OrderModel(),
+                                          )
+                                          .productFilterCoresModel ??
+                                      [])
+                                : []);
                       for (var item in lstKeyValueCores) {
                         if (item.key.text.isNotEmpty) {
                           if (_isCoreConfigTask &&
@@ -1678,26 +1808,6 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                           int qty =
                               int.tryParse(item.quantity.text.trim()) ?? 1;
                           if (qty <= 0) qty = 1;
-                          String? replacementTimeValue;
-                          if (_isCoreConfigTask &&
-                              !item.isOtherService &&
-                              item.selectedCores.isNotEmpty) {
-                            final sortedCores = [...item.selectedCores]..sort();
-                            final hasEdited = sortedCores.any(
-                              (c) =>
-                                  _editedCoreReplacementMonths.containsKey(c),
-                            );
-                            if (hasEdited) {
-                              replacementTimeValue = sortedCores
-                                  .map(
-                                    (c) =>
-                                        _editedCoreReplacementMonths[c]
-                                            ?.toString() ??
-                                        '',
-                                  )
-                                  .join('|');
-                            }
-                          }
                           lst1.add(
                             OrderFilterCoreModel(
                               name: item.key.text,
@@ -1706,18 +1816,40 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                               coreNumber: _isCoreConfigTask
                                   ? item.coreNumberValue
                                   : "0",
-                              replacementTime: replacementTimeValue,
                             ),
                           );
                         }
                       }
                       for (var item in lstKeyValueMaintainCores) {
                         if (item.key.text.isNotEmpty) {
+                          String? maintainReplacementTime;
+                          if (!item.isOtherService &&
+                              item.selectedCores.isNotEmpty) {
+                            final sortedCores = [...item.selectedCores]..sort();
+                            final times = sortedCores.map((c) {
+                              final edited = _editedCoreReplacementMonths[c]
+                                  ?.toString();
+                              if (edited != null && edited.isNotEmpty) {
+                                return edited;
+                              }
+                              if (c >= 1 && c <= maintainSourceCores.length) {
+                                return (maintainSourceCores[c - 1]
+                                            .replacementTime ??
+                                        '')
+                                    .trim();
+                              }
+                              return '';
+                            }).toList();
+                            if (times.any((t) => t.isNotEmpty)) {
+                              maintainReplacementTime = times.join('|');
+                            }
+                          }
                           lst2.add(
                             OrderFilterCoreModel(
                               name: item.key.text,
                               replaceDatePromise: item.value.text,
                               coreNumber: "0",
+                              replacementTime: maintainReplacementTime,
                             ),
                           );
                         }
@@ -1786,6 +1918,35 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         subType = 3;
                       }
 
+                      List<Map<String, dynamic>>? productFilterCoresPayload;
+                      if (_currentSelectedProductValue == 0 &&
+                          _isMachineInstallTask) {
+                        final selectedNewProduct =
+                            _getSelectedNewMachineProduct();
+                        final cores =
+                            selectedNewProduct?.productFilterCores ?? [];
+                        if (cores.isNotEmpty) {
+                          productFilterCoresPayload = List.generate(
+                            cores.length,
+                            (i) {
+                              final core = cores[i];
+                              final int coreNumber = i + 1;
+                              final String replacementTime =
+                                  (_editedCoreReplacementMonths[coreNumber]
+                                              ?.toString() ??
+                                          core.replacementTime ??
+                                          '')
+                                      .trim();
+                              return {
+                                'id': core.id,
+                                'filter_product_id': core.filterProductId,
+                                'replacement_time': replacementTime,
+                              };
+                            },
+                          );
+                        }
+                      }
+
                       _bloc.add(
                         StaffCreateOrderEvent(
                           _currentSelectedProductValue,
@@ -1849,6 +2010,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                     0.0)
                               : null,
                           machineSellerId: _bloc.taskModel?.machineSellerId,
+                          productFilterCores: productFilterCoresPayload,
                         ),
                       );
                     },
@@ -2208,295 +2370,323 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       }
     }
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.grey.shade200),
-      ),
-      child: Column(
-        children: [
-          InkWell(
-            onTap: () {
-              setState(() {
-                _isMachineCoresExpanded = !_isMachineCoresExpanded;
-              });
-            },
-            borderRadius: BorderRadius.circular(12),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: ColorUtil.bangladeshGreen.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.layers_outlined,
-                      size: 16,
-                      color: ColorUtil.bangladeshGreen,
-                    ),
+    return _buildCard(
+      padding: EdgeInsets.zero,
+      children: [
+        InkWell(
+          onTap: () {
+            setState(() {
+              _isMachineCoresExpanded = !_isMachineCoresExpanded;
+            });
+          },
+          borderRadius: _isMachineCoresExpanded
+              ? const BorderRadius.only(
+                  topLeft: Radius.circular(16),
+                  topRight: Radius.circular(16),
+                )
+              : BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: ColorUtil.bangladeshGreen,
+              borderRadius: _isMachineCoresExpanded
+                  ? const BorderRadius.only(
+                      topLeft: Radius.circular(16),
+                      topRight: Radius.circular(16),
+                    )
+                  : BorderRadius.circular(16),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  "Danh sách hẹn lịch",
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
                   ),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      "Danh sách lõi của máy",
-                      style: TextStyle(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: ColorUtil.raisinBlack,
+                ),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        "${cores.length} lõi",
+                        style: const TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
+                    const SizedBox(width: 6),
+                    Icon(
+                      _isMachineCoresExpanded
+                          ? Icons.keyboard_arrow_up_rounded
+                          : Icons.keyboard_arrow_down_rounded,
+                      size: 22,
+                      color: Colors.white,
                     ),
-                    decoration: BoxDecoration(
-                      color: ColorUtil.bangladeshGreen.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      "${cores.length} lõi",
-                      style: const TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.bold,
-                        color: ColorUtil.bangladeshGreen,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Icon(
-                    _isMachineCoresExpanded
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    size: 20,
-                    color: ColorUtil.spanishGray,
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
             ),
           ),
-          if (_isMachineCoresExpanded) ...[
-            Divider(height: 1, thickness: 1, color: Colors.grey.shade200),
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              itemCount: cores.length,
-              separatorBuilder: (_, _) => Divider(
-                height: 1,
-                indent: 12,
-                endIndent: 12,
-                color: Colors.grey.shade200,
-              ),
-              itemBuilder: (context, index) {
-                final core = cores[index];
-                final int coreNumber = index + 1;
-                final bool isBeingReplaced = replacingCoreNumbers.contains(
-                  coreNumber,
-                );
-                final String coreName = (core.name ?? '').trim().isNotEmpty
-                    ? core.name!.trim()
-                    : "Lõi số $coreNumber";
-                final int? editedMonths =
-                    _editedCoreReplacementMonths[coreNumber];
-                final bool isCycleEdited = editedMonths != null;
-                final String? effectiveReplacementTime = isCycleEdited
-                    ? editedMonths.toString()
-                    : core.replacementTime;
-                final String cycleText =
-                    (effectiveReplacementTime ?? '').trim().isNotEmpty
-                    ? "${effectiveReplacementTime!.trim()} tháng"
-                    : "Chưa cài đặt";
-                final DateTime? calculatedNextDate = isBeingReplaced
-                    ? _calculateNextDateFromReplacementTime(
-                        effectiveReplacementTime,
-                      )
-                    : null;
-                final DateTime? parsedEndDate =
-                    calculatedNextDate ?? _parseCoreDate(core.endTime);
-                final bool isOverdue =
-                    parsedEndDate != null && parsedEndDate.isBefore(today);
-                final String lastDateText = isBeingReplaced
-                    ? DateFormat("dd/MM/yyyy").format(today)
-                    : _formatCoreDate(core.startTime);
-                final String nextDateText = calculatedNextDate != null
-                    ? DateFormat("dd/MM/yyyy").format(calculatedNextDate)
-                    : _formatCoreDate(core.endTime);
+        ),
+        if (_isMachineCoresExpanded) ...[
+          ListView.separated(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            itemCount: cores.length,
+            separatorBuilder: (_, _) => Divider(
+              height: 1,
+              indent: 12,
+              endIndent: 12,
+              color: Colors.grey.shade200,
+            ),
+            itemBuilder: (context, index) {
+              final core = cores[index];
+              final int coreNumber = index + 1;
+              final bool isBeingReplaced = replacingCoreNumbers.contains(
+                coreNumber,
+              );
+              final String coreName = (core.name ?? '').trim().isNotEmpty
+                  ? core.name!.trim()
+                  : "Lõi số $coreNumber";
+              final int? editedMonths =
+                  _editedCoreReplacementMonths[coreNumber];
+              final bool isCycleEdited = editedMonths != null;
+              final String? effectiveReplacementTime = isCycleEdited
+                  ? editedMonths.toString()
+                  : core.replacementTime;
+              final String cycleText =
+                  (effectiveReplacementTime ?? '').trim().isNotEmpty
+                  ? "${effectiveReplacementTime!.trim()} tháng"
+                  : "Chưa cài đặt";
+              final DateTime? calculatedNextDate = isBeingReplaced
+                  ? _calculateNextDateFromReplacementTime(
+                      effectiveReplacementTime,
+                    )
+                  : null;
+              final DateTime? parsedEndDate =
+                  calculatedNextDate ?? _parseCoreDate(core.endTime);
+              final bool isOverdue =
+                  parsedEndDate != null && parsedEndDate.isBefore(today);
+              final String lastDateText = isBeingReplaced
+                  ? DateFormat("dd/MM/yyyy").format(today)
+                  : _formatCoreDate(core.startTime);
+              final String nextDateText = calculatedNextDate != null
+                  ? DateFormat("dd/MM/yyyy").format(calculatedNextDate)
+                  : _formatCoreDate(core.endTime);
 
-                return Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 9,
-                  ),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        constraints: const BoxConstraints(minWidth: 52),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isBeingReplaced
-                              ? ColorUtil.bangladeshGreen
-                              : ColorUtil.bangladeshGreen.withValues(
-                                  alpha: 0.1,
-                                ),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          "Lõi $coreNumber",
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.bold,
+              return Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
                             color: isBeingReplaced
-                                ? Colors.white
-                                : ColorUtil.bangladeshGreen,
+                                ? ColorUtil.bangladeshGreen
+                                : ColorUtil.bangladeshGreen.withValues(
+                                    alpha: 0.1,
+                                  ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            "Lõi $coreNumber",
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: isBeingReplaced
+                                  ? Colors.white
+                                  : ColorUtil.bangladeshGreen,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              coreName,
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: ColorUtil.raisinBlack,
-                              ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            coreName,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: ColorUtil.raisinBlack,
                             ),
-                            const SizedBox(height: 4),
-                            Wrap(
-                              spacing: 12,
-                              runSpacing: 4,
-                              children: [
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.history_rounded,
-                                      size: 13,
-                                      color: Colors.grey.shade600,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      "Thay gần nhất: $lastDateText",
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        color: Colors.grey.shade700,
-                                      ),
-                                    ),
-                                  ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.history_rounded,
+                          size: 13,
+                          color: Colors.grey.shade600,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            "Thay gần nhất: $lastDateText",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.grey.shade700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        children: [
+                          InkWell(
+                            onTap: () => _showEditCoreCycleSheet(
+                              coreNumber,
+                              coreName,
+                              effectiveReplacementTime,
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isCycleEdited
+                                    ? ColorUtil.bangladeshGreen.withValues(
+                                        alpha: 0.12,
+                                      )
+                                    : Colors.grey.shade100,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: isCycleEdited
+                                      ? ColorUtil.bangladeshGreen.withValues(
+                                          alpha: 0.4,
+                                        )
+                                      : Colors.grey.shade300,
                                 ),
-                                InkWell(
-                                  onTap: () => _showEditCoreCycleSheet(
-                                    coreNumber,
-                                    coreName,
-                                    effectiveReplacementTime,
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.autorenew_rounded,
+                                    size: 13,
+                                    color: isCycleEdited
+                                        ? ColorUtil.bangladeshGreen
+                                        : Colors.grey.shade600,
                                   ),
-                                  borderRadius: BorderRadius.circular(6),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    decoration: BoxDecoration(
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    "Chu kỳ: $cycleText",
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: isCycleEdited
+                                          ? FontWeight.w600
+                                          : FontWeight.normal,
                                       color: isCycleEdited
                                           ? ColorUtil.bangladeshGreen
-                                                .withValues(alpha: 0.12)
-                                          : Colors.grey.shade100,
-                                      borderRadius: BorderRadius.circular(6),
-                                      border: Border.all(
-                                        color: isCycleEdited
-                                            ? ColorUtil.bangladeshGreen
-                                                  .withValues(alpha: 0.4)
-                                            : Colors.grey.shade300,
-                                      ),
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Icon(
-                                          Icons.autorenew_rounded,
-                                          size: 13,
-                                          color: isCycleEdited
-                                              ? ColorUtil.bangladeshGreen
-                                              : Colors.grey.shade600,
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Text(
-                                          "Chu kỳ: $cycleText",
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: isCycleEdited
-                                                ? FontWeight.w600
-                                                : FontWeight.normal,
-                                            color: isCycleEdited
-                                                ? ColorUtil.bangladeshGreen
-                                                : Colors.grey.shade700,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 3),
-                                        Icon(
-                                          Icons.edit_outlined,
-                                          size: 11.5,
-                                          color: isCycleEdited
-                                              ? ColorUtil.bangladeshGreen
-                                              : Colors.grey.shade500,
-                                        ),
-                                      ],
+                                          : Colors.grey.shade700,
                                     ),
                                   ),
-                                ),
-                                Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.event_available_outlined,
-                                      size: 13,
-                                      color: isOverdue
-                                          ? const Color(0xFFDC2626)
-                                          : ColorUtil.bangladeshGreen,
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.edit_outlined,
+                                    size: 12,
+                                    color: isCycleEdited
+                                        ? ColorUtil.bangladeshGreen
+                                        : Colors.grey.shade500,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isOverdue
+                                  ? const Color(0xFFFEF2F2)
+                                  : ColorUtil.bangladeshGreen.withValues(
+                                      alpha: 0.08,
                                     ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      "Thay tiếp: $nextDateText",
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: isOverdue
-                                            ? FontWeight.w600
-                                            : FontWeight.w500,
-                                        color: isOverdue
-                                            ? const Color(0xFFDC2626)
-                                            : ColorUtil.raisinBlack,
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: isOverdue
+                                    ? const Color(0xFFFECACA)
+                                    : ColorUtil.bangladeshGreen.withValues(
+                                        alpha: 0.2,
                                       ),
-                                    ),
-                                  ],
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.event_available_outlined,
+                                  size: 13,
+                                  color: isOverdue
+                                      ? const Color(0xFFDC2626)
+                                      : ColorUtil.bangladeshGreen,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  "Thay tiếp: $nextDateText",
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: isOverdue
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: isOverdue
+                                        ? const Color(0xFFDC2626)
+                                        : ColorUtil.raisinBlack,
+                                  ),
                                 ),
                               ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ],
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
         ],
-      ),
+      ],
     );
   }
 
@@ -2509,8 +2699,9 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       text: (currentRawTime ?? '').replaceAll(RegExp(r'[^0-9]'), ''),
     );
     final List<int> quickMonths = [3, 6, 9, 12, 18, 24, 36];
-    final bool hasCustomEdit =
-        _editedCoreReplacementMonths.containsKey(coreNumber);
+    final bool hasCustomEdit = _editedCoreReplacementMonths.containsKey(
+      coreNumber,
+    );
 
     showModalBottomSheet(
       context: context,
@@ -2649,6 +2840,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                               setState(() {
                                 _editedCoreReplacementMonths.remove(coreNumber);
                                 _syncMaintainCoresFromProductFilterCores();
+                                _refreshNewMachineMaintainDates();
                               });
                               Navigator.pop(sheetContext);
                             },
@@ -2680,6 +2872,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                             setState(() {
                               _editedCoreReplacementMonths[coreNumber] = months;
                               _syncMaintainCoresFromProductFilterCores();
+                              _refreshNewMachineMaintainDates();
                             });
                             Navigator.pop(sheetContext);
                           },
@@ -3477,10 +3670,9 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
               topRight: Radius.circular(16),
             ),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          child: const Row(
             children: [
-              const Text(
+              Text(
                 "Hẹn lịch bảo dưỡng",
                 style: TextStyle(
                   color: Colors.white,
@@ -3488,75 +3680,49 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                   fontSize: 16,
                 ),
               ),
-              GestureDetector(
-                onTap: () {
-                  setState(() {
-                    final int nextCoreNum =
-                        _getNextAvailableMaintainCoreNumber();
-                    lstKeyValueMaintainCores.add(
-                      KeyValue(
-                        TextEditingController(text: "Lõi số $nextCoreNum"),
-                        TextEditingController(
-                          text: DateTime.now()
-                              .add(const Duration(days: 183))
-                              .toDateString(format: "dd/MM/yyyy"),
-                        ),
-                        null,
-                        [nextCoreNum],
-                        false,
-                      ),
-                    );
-                  });
-                },
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Icon(Icons.add, color: Colors.white, size: 20),
-                ),
-              ),
             ],
           ),
         ),
-        Container(
-          color: const Color(0xFFFFF3CD),
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-          child: const Row(
-            children: [
-              Expanded(
-                flex: 1,
-                child: Text(
-                  "Tên lõi",
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: ColorUtil.raisinBlack,
+        if (!(_isMachineInstallTask &&
+            (_getSelectedNewMachineProduct()?.productFilterCores?.isNotEmpty ??
+                false)))
+          Container(
+            color: const Color(0xFFFFF3CD),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+            child: const Row(
+              children: [
+                Expanded(
+                  flex: 1,
+                  child: Text(
+                    "Tên lõi",
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: ColorUtil.raisinBlack,
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(width: 12),
-              Expanded(
-                flex: 1,
-                child: Text(
-                  "Ngày thay tiếp theo",
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    color: ColorUtil.raisinBlack,
+                SizedBox(width: 12),
+                Expanded(
+                  flex: 1,
+                  child: Text(
+                    "Ngày thay tiếp theo",
+                    textAlign: TextAlign.right,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: ColorUtil.raisinBlack,
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(width: 48),
-            ],
+                SizedBox(width: 48),
+              ],
+            ),
           ),
-        ),
         if (lstKeyValueMaintainCores.isEmpty)
           const Padding(
             padding: EdgeInsets.all(16.0),
             child: Center(
               child: Text(
-                "Chưa có lịch hẹn bảo dưỡng (nhấn + để thêm)",
+                "Chưa có lịch hẹn bảo dưỡng",
                 style: TextStyle(color: ColorUtil.spanishGray, fontSize: 13),
               ),
             ),
@@ -3567,6 +3733,235 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
             final bool isVsbdRow = maintainItem.isOtherService;
             final bool isComboMaintain =
                 !isVsbdRow && maintainItem.selectedCores.length > 1;
+            final List<ProductFilterCoresModel> newMachineCores =
+                _isMachineInstallTask
+                ? (_getSelectedNewMachineProduct()?.productFilterCores ?? [])
+                : [];
+            DateTime? earliestMaintainDate;
+            if (_isMachineInstallTask && newMachineCores.isNotEmpty) {
+              for (final item in lstKeyValueMaintainCores) {
+                if (item.isOtherService || item.selectedCores.length != 1) {
+                  continue;
+                }
+                final parsed = DateFormat(
+                  "dd/MM/yyyy",
+                ).tryParse(item.value.text.trim());
+                if (parsed != null &&
+                    (earliestMaintainDate == null ||
+                        parsed.isBefore(earliestMaintainDate))) {
+                  earliestMaintainDate = parsed;
+                }
+              }
+            }
+            final int? newMachineCoreNumber =
+                (_isMachineInstallTask &&
+                    !isVsbdRow &&
+                    maintainItem.selectedCores.length == 1 &&
+                    maintainItem.selectedCores.first >= 1 &&
+                    maintainItem.selectedCores.first <= newMachineCores.length)
+                ? maintainItem.selectedCores.first
+                : null;
+
+            if (newMachineCoreNumber != null) {
+              final core = newMachineCores[newMachineCoreNumber - 1];
+              final int? editedMonths =
+                  _editedCoreReplacementMonths[newMachineCoreNumber];
+              final bool isCycleEdited = editedMonths != null;
+              final String? effectiveReplacementTime = isCycleEdited
+                  ? editedMonths.toString()
+                  : core.replacementTime;
+              final String cycleText =
+                  (effectiveReplacementTime ?? '').trim().isNotEmpty
+                  ? "${effectiveReplacementTime!.trim()} tháng"
+                  : "Chưa cài đặt";
+              final String coreName = (core.name ?? '').trim().isNotEmpty
+                  ? core.name!.trim()
+                  : (maintainItem.key.text.trim().isNotEmpty
+                        ? maintainItem.key.text.trim()
+                        : "Lõi $newMachineCoreNumber");
+              final DateTime? currentMaintainDate = DateFormat(
+                "dd/MM/yyyy",
+              ).tryParse(maintainItem.value.text.trim());
+              final bool isNearestNextDate =
+                  earliestMaintainDate != null &&
+                  currentMaintainDate != null &&
+                  currentMaintainDate.year == earliestMaintainDate.year &&
+                  currentMaintainDate.month == earliestMaintainDate.month &&
+                  currentMaintainDate.day == earliestMaintainDate.day;
+
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: Colors.grey.shade200),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: ColorUtil.bangladeshGreen.withValues(
+                              alpha: 0.1,
+                            ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            "Lõi $newMachineCoreNumber",
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: ColorUtil.bangladeshGreen,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            coreName,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: ColorUtil.raisinBlack,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        children: [
+                          InkWell(
+                            onTap: () => _showEditCoreCycleSheet(
+                              newMachineCoreNumber,
+                              coreName,
+                              effectiveReplacementTime,
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isCycleEdited
+                                    ? ColorUtil.bangladeshGreen.withValues(
+                                        alpha: 0.12,
+                                      )
+                                    : Colors.grey.shade100,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: isCycleEdited
+                                      ? ColorUtil.bangladeshGreen.withValues(
+                                          alpha: 0.4,
+                                        )
+                                      : Colors.grey.shade300,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.autorenew_rounded,
+                                    size: 13,
+                                    color: isCycleEdited
+                                        ? ColorUtil.bangladeshGreen
+                                        : Colors.grey.shade600,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    "Chu kỳ: $cycleText",
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: isCycleEdited
+                                          ? FontWeight.w600
+                                          : FontWeight.normal,
+                                      color: isCycleEdited
+                                          ? ColorUtil.bangladeshGreen
+                                          : Colors.grey.shade700,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.edit_outlined,
+                                    size: 12,
+                                    color: isCycleEdited
+                                        ? ColorUtil.bangladeshGreen
+                                        : Colors.grey.shade500,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isNearestNextDate
+                                  ? const Color(0xFFFFF7ED)
+                                  : ColorUtil.bangladeshGreen.withValues(
+                                      alpha: 0.08,
+                                    ),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: isNearestNextDate
+                                    ? const Color(0xFFFB923C)
+                                    : ColorUtil.bangladeshGreen.withValues(
+                                        alpha: 0.2,
+                                      ),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.event_available_outlined,
+                                  size: 13,
+                                  color: isNearestNextDate
+                                      ? const Color(0xFFEA580C)
+                                      : ColorUtil.bangladeshGreen,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  "Thay tiếp: ${maintainItem.value.text}",
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: isNearestNextDate
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isNearestNextDate
+                                        ? const Color(0xFFEA580C)
+                                        : ColorUtil.raisinBlack,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
 
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -3691,15 +4086,11 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(
-                            color: Colors.grey.shade300,
-                          ),
+                          borderSide: BorderSide(color: Colors.grey.shade300),
                         ),
                         disabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8),
-                          borderSide: BorderSide(
-                            color: Colors.grey.shade300,
-                          ),
+                          borderSide: BorderSide(color: Colors.grey.shade300),
                         ),
                       ),
                     ),
@@ -3734,28 +4125,6 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
           }),
       ],
     );
-  }
-
-  Future _selectDate(int i) async {
-    DateTime? picked = await showDatePicker(
-      context: context,
-      locale: const Locale("vi", "VN"),
-      initialDate: DateTime.now().add(const Duration(days: 183)),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
-    );
-    if (lstKeyValueMaintainCores[i].key.text == '') {
-      context.showSnackBar("Vui lòng chọn sản phẩm!");
-      return;
-    }
-
-    if (picked != null) {
-      setState(
-        () => lstKeyValueMaintainCores[i].value.text = picked.toDateString(
-          format: "dd/MM/yyyy",
-        ),
-      );
-    }
   }
 
   void _recalculateTotal() {
