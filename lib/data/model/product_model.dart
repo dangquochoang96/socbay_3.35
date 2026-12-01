@@ -45,7 +45,7 @@ class ProductModel {
     userId: json['user_id'] as String?,
     name: json["name"] as String?,
     productCode: json['product_code'] as String?,
-    soCapLoc: json['so_cap_loc'] as String?,
+    soCapLoc: json['so_cap_loc']?.toString(),
     price: int.tryParse(json["price"] ?? '0'),
     priceSale: int.tryParse(json["price_sale"] ?? '0'),
     lng: json['lng'] as String?,

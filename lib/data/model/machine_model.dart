@@ -6,6 +6,7 @@ class MachineModel {
   final String? name;
   final String? productCode;
   final String? filterCoreLevel;
+  final String? soCapLoc;
   final String? slug;
   final String? lng;
   final String? meta;
@@ -20,6 +21,7 @@ class MachineModel {
     this.name,
     this.productCode,
     this.filterCoreLevel,
+    this.soCapLoc,
     this.slug,
     this.lng,
     this.meta,
@@ -35,6 +37,7 @@ class MachineModel {
     name: json['name'] as String?,
     productCode: json['product_code'] as String?,
     filterCoreLevel: json['filter_core_level'] as String?,
+    soCapLoc: json['so_cap_loc']?.toString(),
     lng: json['lng'] as String?,
     slug: json['slug'] as String?,
     meta: json['meta'] as String?,
@@ -52,6 +55,7 @@ class MachineModel {
     'user_id': userId,
     'product_code': productCode,
     'filter_core_level': filterCoreLevel,
+    'so_cap_loc': soCapLoc,
     'slug': slug,
     'meta': meta,
     'lng': lng,

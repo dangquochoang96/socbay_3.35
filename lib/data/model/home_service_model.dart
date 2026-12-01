@@ -172,8 +172,8 @@ class HomeServiceModel {
     HomeServiceModel(
       id: 8,
       image: Images.iconAdvise,
-      des: 'Giao máy',
-      name: 'Giao máy',
+      des: 'Giao hàng',
+      name: 'Giao hàng',
     ),
     HomeServiceModel(
       id: 9,
@@ -247,8 +247,8 @@ class HomeServiceModel {
       HomeServiceModel(
         id: 8,
         image: Images.iconAdvise,
-        des: 'Giao máy',
-        name: 'Giao máy',
+        des: 'Giao hàng',
+        name: 'Giao hàng',
       ),
       HomeServiceModel(
         id: 9,

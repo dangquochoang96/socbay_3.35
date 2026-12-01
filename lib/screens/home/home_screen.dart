@@ -396,7 +396,18 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ),
                                 ),
                                 TextSpan(
-                                  text: machine.filterCoreLevel ?? "0",
+                                  text:
+                                      (machine.proad?.soCapLoc
+                                              ?.trim()
+                                              .isNotEmpty ==
+                                          true)
+                                      ? machine.proad!.soCapLoc!.trim()
+                                      : (machine.product?.soCapLoc
+                                                    ?.trim()
+                                                    .isNotEmpty ==
+                                                true
+                                            ? machine.product!.soCapLoc!.trim()
+                                            : "0"),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.normal,
                                     color: ColorUtil.raisinBlack,
