@@ -832,10 +832,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final HomeServiceModel itemHomeService = _bloc.allServices[index];
     final widthImage = (context.width - 80) / 3 - 60;
     final heightImage = (context.width - 60) / 3 - 60;
+    final user = App.instance.userApp;
+    final isAdminOrSuperAdmin = user?.isAdminOrSuperAdmin == true;
 
     return ButtonWidget(
       onTap: () {
-        if (App.instance.userApp?.isUserCustomer() == true) {
+        if (!isAdminOrSuperAdmin && user?.isUserCustomer() == true) {
           if (index == 0) {
             Navigator.pushNamed(context, Routes.customerOrderListScreen);
           } else if (index == 1) {
@@ -863,7 +865,7 @@ class _HomeScreenState extends State<HomeScreen> {
               },
             );
           }
-        } else if (App.instance.userApp?.isUserRole() == true) {
+        } else if (!isAdminOrSuperAdmin && user?.isUserRole() == true) {
           if (index == 0) {
             Navigator.pushNamed(
               context,
@@ -909,7 +911,8 @@ class _HomeScreenState extends State<HomeScreen> {
               height: heightImage,
             ),
             const SizedBox(height: 7),
-            if (App.instance.userApp?.isUserCustomer() == true &&
+            if (!isAdminOrSuperAdmin &&
+                user?.isUserCustomer() == true &&
                 index == 4) ...[
               SizedBox(
                 height: 30,

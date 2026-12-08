@@ -121,13 +121,9 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
         );
       }
     } else {
-      lstKeyValueCores
-        ..add(
-          KeyValue(TextEditingController(), TextEditingController(), null, [1]),
-        )
-        ..add(
-          KeyValue(TextEditingController(), TextEditingController(), null, [2]),
-        );
+      lstKeyValueCores.add(
+        KeyValue(TextEditingController(), TextEditingController(), null, [1]),
+      );
     }
     _hadReplacementCores = _hasReplacementCores;
     if (_hadReplacementCores && !_isNewInstallTask && !_isCoreConfigTask) {
@@ -432,60 +428,137 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     return _addMonths(DateTime.now(), months);
   }
 
-  String? _findProductFilterCoreDate(
-    List<ProductFilterCoresModel> productCores,
-    List<int> coreNumbers,
-  ) {
-    if (productCores.isEmpty || coreNumbers.isEmpty) return null;
+  List<ProductFilterCoresModel> _getSelectedProductFilterCores() {
+    if (_currentSelectedProductValue != 0) {
+      final selectedOrder = _listProducts.firstWhere(
+        (item) => item.id == _currentSelectedProductValue,
+        orElse: () => OrderModel(),
+      );
+      return selectedOrder.productFilterCoresModel ?? [];
+    }
+    final selectedProduct = _getSelectedNewMachineProduct();
+    return selectedProduct?.productFilterCores ?? [];
+  }
 
-    DateTime? earliestDate;
-    for (final int coreNum in coreNumbers) {
-      final int? editedMonths = _editedCoreReplacementMonths[coreNum];
-      if (editedMonths != null && editedMonths > 0) {
-        final nextDate = _addMonths(DateTime.now(), editedMonths);
-        if (earliestDate == null || nextDate.isBefore(earliestDate)) {
-          earliestDate = nextDate;
-        }
-        continue;
-      }
-      if (coreNum >= 1 && coreNum <= productCores.length) {
-        final core = productCores[coreNum - 1];
-        final nextDate = _calculateNextDateFromReplacementTime(
-          core.replacementTime,
-        );
-        if (nextDate != null &&
-            (earliestDate == null || nextDate.isBefore(earliestDate))) {
-          earliestDate = nextDate;
+  String? _resolveProductCoreName(List<int> selectedCores) {
+    if (selectedCores.isEmpty) return null;
+    final List<ProductFilterCoresModel> productCores =
+        _getSelectedProductFilterCores();
+    if (productCores.isEmpty) return null;
+    final List<int> sortedCores = [...selectedCores]..sort();
+    final List<String> names = [];
+    for (final c in sortedCores) {
+      if (c >= 1 && c <= productCores.length) {
+        final String name = (productCores[c - 1].name ?? '').trim();
+        if (name.isNotEmpty) {
+          names.add(name);
         }
       }
     }
-    return earliestDate?.toDateString(format: "dd/MM/yyyy");
+    if (names.isEmpty) return null;
+    return names.join(', ');
   }
 
-  void _syncMaintainCoresFromProductFilterCores() {
-    if (!_isCoreConfigTask || _currentSelectedProductValue == 0) return;
+  void _applyProductCoreNameToRow(KeyValue row, {bool onlyIfEmpty = true}) {
+    if (!_isCoreConfigTask || row.isOtherService || row.selectedCores.isEmpty) {
+      return;
+    }
+    if (onlyIfEmpty && row.key.text.trim().isNotEmpty) {
+      return;
+    }
+    final String? coreName = _resolveProductCoreName(row.selectedCores);
+    if (coreName != null && coreName.isNotEmpty) {
+      row.key.text = coreName;
+    }
+  }
 
+  void _autoFillReplacementCoreNames({bool onlyIfEmpty = true}) {
+    if (!_isCoreConfigTask) return;
+    final bool hasDefaultCore = _getDefaultCoreName() != null;
+    for (int i = 0; i < lstKeyValueCores.length; i++) {
+      final bool isFixedFirstRow = hasDefaultCore && i == 0;
+      final bool isFixedMachineRow = _isMachineInstallTask && i == 1;
+      if (isFixedFirstRow || isFixedMachineRow) continue;
+      _applyProductCoreNameToRow(lstKeyValueCores[i], onlyIfEmpty: onlyIfEmpty);
+    }
+  }
+
+  List<String> _getMissingWarehouseItems(
+    KeyValue row, {
+    required bool isFixedFirstRow,
+  }) {
+    if (_isLoadingWarehouse || isFixedFirstRow) return const [];
+    final String rawName = row.key.text.trim();
+    if (rawName.isEmpty) return const [];
+    const Set<String> serviceOptions = {
+      'kiểm tra; vsbd; dịch vụ khác...',
+      'thu tiền đơn thuê/đại lý',
+    };
+    final String lowerRaw = rawName.toLowerCase();
+    if (serviceOptions.contains(lowerRaw)) return const [];
+
+    final Set<String> warehouseSet = _ktvWarehouseCores
+        .map((e) => e.trim().toLowerCase())
+        .where((e) => e.isNotEmpty)
+        .toSet();
+
+    if (warehouseSet.contains(lowerRaw)) return const [];
+
+    if (!row.isOtherService &&
+        row.selectedCores.length > 1 &&
+        rawName.contains(',')) {
+      final parts = rawName
+          .split(',')
+          .map((e) => e.trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      return parts
+          .where((p) => !warehouseSet.contains(p.toLowerCase()))
+          .toList();
+    }
+
+    return [rawName];
+  }
+
+  List<ProductFilterCoresModel> _getExistingSelectedProductCores() {
+    if (_isNewMachineMaintainMode || _currentSelectedProductValue == 0) {
+      return [];
+    }
     final selectedOrder = _listProducts.firstWhere(
       (item) => item.id == _currentSelectedProductValue,
       orElse: () => OrderModel(),
     );
-    final List<ProductFilterCoresModel> productCores =
-        selectedOrder.productFilterCoresModel ?? [];
-    if (productCores.isEmpty) return;
+    return selectedOrder.productFilterCoresModel ?? [];
+  }
 
-    final selectedCoreRows = lstKeyValueCores
-        .where(
-          (row) =>
-              !row.isOtherService &&
-              row.selectedCores.isNotEmpty &&
-              row.key.text.trim().isNotEmpty,
-        )
-        .toList();
-    if (selectedCoreRows.isEmpty) {
-      lstKeyValueMaintainCores.removeWhere((row) => !row.isOtherService);
+  void _syncMaintainCoresFromProductFilterCores() {
+    if (_isNewMachineMaintainMode) return;
+    if (_currentSelectedProductValue == 0) {
+      if (_isCoreConfigTask) {
+        lstKeyValueMaintainCores.removeWhere((row) => !row.isOtherService);
+      }
       return;
     }
 
+    final List<ProductFilterCoresModel> productCores =
+        _getExistingSelectedProductCores();
+    if (productCores.isEmpty) {
+      if (_isCoreConfigTask) {
+        lstKeyValueMaintainCores.removeWhere((row) => !row.isOtherService);
+      }
+      return;
+    }
+
+    final Set<int> replacingCoreNumbers = {};
+    for (final row in lstKeyValueCores) {
+      if (!row.isOtherService &&
+          row.key.text.trim().isNotEmpty &&
+          row.selectedCores.isNotEmpty) {
+        replacingCoreNumbers.addAll(row.selectedCores);
+      }
+    }
+
+    final String todayStr = DateFormat("dd/MM/yyyy").format(DateTime.now());
     final String fallbackDate = DateTime.now()
         .add(const Duration(days: 183))
         .toDateString(format: "dd/MM/yyyy");
@@ -495,30 +568,51 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
         .toList();
 
     final List<KeyValue> syncedCoreRows = [];
-    for (final row in selectedCoreRows) {
-      final String resolvedDate =
-          _findProductFilterCoreDate(productCores, row.selectedCores) ??
-          fallbackDate;
-      final KeyValue maintainRow = KeyValue(
-        TextEditingController(),
-        TextEditingController(text: resolvedDate),
-        null,
-        [...row.selectedCores],
-        false,
+    for (int i = 0; i < productCores.length; i++) {
+      final core = productCores[i];
+      final int coreNumber = i + 1;
+      final bool isBeingReplaced = replacingCoreNumbers.contains(coreNumber);
+      final int? editedMonths = _editedCoreReplacementMonths[coreNumber];
+      final String? effectiveReplacementTime = editedMonths != null
+          ? editedMonths.toString()
+          : core.replacementTime;
+
+      final String replaceDateStr;
+      final String nextDateStr;
+      if (isBeingReplaced) {
+        replaceDateStr = todayStr;
+        final DateTime? nextDate = _calculateNextDateFromReplacementTime(
+          effectiveReplacementTime,
+        );
+        nextDateStr = nextDate != null
+            ? nextDate.toDateString(format: "dd/MM/yyyy")
+            : fallbackDate;
+      } else {
+        final DateTime? parsedStart = _parseCoreDate(core.startTime);
+        replaceDateStr = parsedStart != null
+            ? DateFormat("dd/MM/yyyy").format(parsedStart)
+            : "";
+        final DateTime? parsedEnd = _parseCoreDate(core.endTime);
+        nextDateStr = parsedEnd != null
+            ? DateFormat("dd/MM/yyyy").format(parsedEnd)
+            : "";
+      }
+
+      final String rawCoreName = (core.name ?? '').trim();
+      final String coreLabel = rawCoreName.isNotEmpty
+          ? "Lõi số $coreNumber: $rawCoreName"
+          : "Lõi số $coreNumber";
+
+      syncedCoreRows.add(
+        KeyValue(
+          TextEditingController(text: coreLabel),
+          TextEditingController(text: nextDateStr),
+          null,
+          [coreNumber],
+          false,
+          replaceDateStr,
+        ),
       );
-      final sortedCores = [...row.selectedCores]..sort();
-      final coreLabels = sortedCores.map((c) {
-        final String coreName = (c >= 1 && c <= productCores.length)
-            ? (productCores[c - 1].name ?? '').trim()
-            : '';
-        return coreName.isNotEmpty ? "Lõi số $c: $coreName" : "Lõi số $c";
-      }).toList();
-      maintainRow.key.text = coreLabels.isNotEmpty
-          ? coreLabels.join(', ')
-          : (row.key.text.trim().isNotEmpty
-                ? row.key.text.trim()
-                : maintainRow.corePositionLabel);
-      syncedCoreRows.add(maintainRow);
     }
 
     lstKeyValueMaintainCores
@@ -769,6 +863,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       }
       setState(() {
         _isLoading = _bloc.isLoading;
+        _autoFillReplacementCoreNames(onlyIfEmpty: true);
         _syncMaintainCoresFromProductFilterCores();
         _syncMaintainCoresFromSelectedNewMachine();
       });
@@ -780,6 +875,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       }
       setState(() {
         _isLoading = _bloc.isLoading;
+        _autoFillReplacementCoreNames(onlyIfEmpty: true);
         _syncMaintainCoresFromProductFilterCores();
         _syncMaintainCoresFromSelectedNewMachine();
       });
@@ -1651,6 +1747,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         lst2.add(
                           OrderFilterCoreModel(
                             name: item.key.text,
+                            replaceDate: item.replaceDate,
                             replaceDatePromise: item.value.text,
                             coreNumber: "0",
                           ),
@@ -1962,6 +2059,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                           lst2.add(
                             OrderFilterCoreModel(
                               name: item.key.text,
+                              replaceDate: item.replaceDate,
                               replaceDatePromise: item.value.text,
                               coreNumber: "0",
                               replacementTime: maintainReplacementTime,
@@ -2550,6 +2648,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                     if (_currentSelectedProductValue != 0) {
                       currentSelectedProductAllValue.text = '';
                       addressCustomerControllerSP.text = sv.address ?? '';
+                      _autoFillReplacementCoreNames(onlyIfEmpty: false);
                       _syncMaintainCoresFromProductFilterCores();
                     }
                   });
@@ -3295,14 +3394,14 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                     onTap: () {
                       setState(() {
                         final int nextCoreNum = _getNextAvailableCoreNumber();
-                        lstKeyValueCores.add(
-                          KeyValue(
-                            TextEditingController(),
-                            TextEditingController(),
-                            null,
-                            [nextCoreNum],
-                          ),
+                        final KeyValue newRow = KeyValue(
+                          TextEditingController(),
+                          TextEditingController(),
+                          null,
+                          [nextCoreNum],
                         );
+                        _applyProductCoreNameToRow(newRow, onlyIfEmpty: true);
+                        lstKeyValueCores.add(newRow);
                         _syncMaintainScheduleWithReplacementCores();
                       });
                     },
@@ -3355,6 +3454,13 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
             final bool isComboPos =
                 !currentItem.isOtherService &&
                 currentItem.selectedCores.length > 1;
+            final List<String> missingWarehouseItems =
+                _getMissingWarehouseItems(
+                  currentItem,
+                  isFixedFirstRow: isFixedFirstRow,
+                );
+            final bool isMissingFromWarehouse =
+                missingWarehouseItems.isNotEmpty;
 
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -3539,14 +3645,15 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                     const SizedBox(height: 8),
                   ],
                   // Ô chọn tên lõi / vật tư trong kho
-                  SizedBox(
-                    height: 40,
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 40),
                     child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
                         Expanded(
                           child: _isLoadingWarehouse
                               ? Container(
+                                  height: 40,
                                   alignment: Alignment.center,
                                   decoration: BoxDecoration(
                                     color: Colors.white,
@@ -3563,10 +3670,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                     ),
                                   ),
                                 )
-                              : TextFormField(
-                                  controller: lstKeyValueCores[i].key,
-                                  readOnly: true,
-                                  textAlignVertical: TextAlignVertical.center,
+                              : isMissingFromWarehouse
+                              ? InkWell(
                                   onTap: isReadOnlyRow
                                       ? (isFixedMachineRow
                                             ? () {
@@ -3578,53 +3683,37 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                       : () {
                                           _showCoreSearchSelector(context, i);
                                         },
-                                  decoration: InputDecoration(
-                                    filled: true,
-                                    fillColor: isReadOnlyRow
-                                        ? Colors.grey.shade100
-                                        : Colors.white,
-                                    hintText: isFixedMachineRow
-                                        ? 'Chọn máy ở Thông tin sản phẩm'
-                                        : (_ktvWarehouseCores.isEmpty
-                                              ? 'Kho trống!'
-                                              : (isCoreConfigMode && hasPos
-                                                    ? 'Chọn tên vật tư cho ${currentItem.corePositionLabel}...'
-                                                    : 'Chọn tên lõi / vật tư trong kho...')),
-                                    hintStyle: TextStyle(
-                                      fontSize: 13,
-                                      color: Colors.grey.shade400,
-                                      fontWeight: FontWeight.w400,
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Container(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 46,
                                     ),
-                                    isDense: true,
-                                    contentPadding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 0,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 5,
                                     ),
-                                    prefixIconConstraints: const BoxConstraints(
-                                      minWidth: 38,
-                                      minHeight: 40,
-                                    ),
-                                    prefixIcon: Padding(
-                                      padding: const EdgeInsets.only(
-                                        left: 8,
-                                        right: 6,
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFFFBEB),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: const Color(0xFFF59E0B),
                                       ),
-                                      child: Center(
-                                        widthFactor: 1,
-                                        child: isCoreConfigMode
-                                            ? Icon(
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        isCoreConfigMode
+                                            ? const Icon(
                                                 Icons.inventory_2_outlined,
                                                 size: 18,
-                                                color: Colors.grey.shade600,
+                                                color: Color(0xFFD97706),
                                               )
                                             : Container(
                                                 width: 22,
                                                 height: 22,
                                                 alignment: Alignment.center,
                                                 decoration: BoxDecoration(
-                                                  color: ColorUtil
-                                                      .bangladeshGreen
-                                                      .withValues(alpha: 0.12),
+                                                  color: const Color(0xFFF59E0B)
+                                                      .withValues(alpha: 0.16),
                                                   borderRadius:
                                                       BorderRadius.circular(6),
                                                 ),
@@ -3633,73 +3722,241 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                                   style: const TextStyle(
                                                     fontSize: 11.5,
                                                     fontWeight: FontWeight.bold,
-                                                    color: ColorUtil
-                                                        .bangladeshGreen,
+                                                    color: Color(0xFFD97706),
                                                   ),
                                                 ),
                                               ),
-                                      ),
-                                    ),
-                                    suffixIconConstraints: const BoxConstraints(
-                                      minWidth: 34,
-                                      minHeight: 40,
-                                    ),
-                                    suffixIcon: isReadOnlyRow
-                                        ? null
-                                        : (lstKeyValueCores[i]
-                                                  .key
-                                                  .text
-                                                  .isNotEmpty
-                                              ? InkWell(
-                                                  onTap: () {
-                                                    setState(() {
-                                                      lstKeyValueCores[i].key
-                                                          .clear();
-                                                      lstKeyValueCores[i].value
-                                                          .clear();
-                                                      lstKeyValueCores[i]
-                                                              .quantity
-                                                              .text =
-                                                          '1';
-                                                      _recalculateTotal();
-                                                    });
-                                                  },
-                                                  child: Icon(
-                                                    Icons.close_rounded,
-                                                    size: 16,
-                                                    color: Colors.grey.shade600,
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                lstKeyValueCores[i].key.text,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(
+                                                  fontSize: 13,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: ColorUtil.raisinBlack,
+                                                  height: 1.2,
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              const Row(
+                                                children: [
+                                                  Icon(
+                                                    Icons.warning_amber_rounded,
+                                                    size: 12,
+                                                    color: Color(0xFFD97706),
                                                   ),
-                                                )
-                                              : Icon(
-                                                  Icons
-                                                      .keyboard_arrow_down_rounded,
-                                                  size: 20,
-                                                  color: Colors.grey.shade600,
-                                                )),
-                                    border: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      borderSide: BorderSide(
-                                        color: Colors.grey.shade300,
-                                      ),
-                                    ),
-                                    enabledBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      borderSide: BorderSide(
-                                        color: Colors.grey.shade300,
-                                      ),
-                                    ),
-                                    focusedBorder: OutlineInputBorder(
-                                      borderRadius: BorderRadius.circular(8),
-                                      borderSide: const BorderSide(
-                                        color: ColorUtil.bangladeshGreen,
-                                        width: 1.2,
-                                      ),
+                                                  SizedBox(width: 3),
+                                                  Expanded(
+                                                    child: Text(
+                                                      'Sản phẩm không có trong kho cá nhân của KTV',
+                                                      maxLines: 1,
+                                                      overflow:
+                                                          TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontSize: 10.5,
+                                                        fontWeight:
+                                                            FontWeight.w500,
+                                                        color: Color(
+                                                          0xFFB45309,
+                                                        ),
+                                                        height: 1.2,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        if (!isReadOnlyRow &&
+                                            lstKeyValueCores[i]
+                                                .key
+                                                .text
+                                                .isNotEmpty) ...[
+                                          const SizedBox(width: 6),
+                                          InkWell(
+                                            onTap: () {
+                                              setState(() {
+                                                lstKeyValueCores[i].key.clear();
+                                                lstKeyValueCores[i].value
+                                                    .clear();
+                                                lstKeyValueCores[i]
+                                                        .quantity
+                                                        .text =
+                                                    '1';
+                                                _syncMaintainScheduleWithReplacementCores();
+                                                _recalculateTotal();
+                                              });
+                                            },
+                                            child: Icon(
+                                              Icons.close_rounded,
+                                              size: 16,
+                                              color: Colors.grey.shade600,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
                                     ),
                                   ),
-                                  style: const TextStyle(
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w600,
-                                    color: ColorUtil.raisinBlack,
+                                )
+                              : SizedBox(
+                                  height: 40,
+                                  child: TextFormField(
+                                    controller: lstKeyValueCores[i].key,
+                                    readOnly: true,
+                                    textAlignVertical: TextAlignVertical.center,
+                                    onTap: isReadOnlyRow
+                                        ? (isFixedMachineRow
+                                              ? () {
+                                                  context.showSnackBar(
+                                                    'Vui lòng chọn máy ở mục "Thông tin sản phẩm"',
+                                                  );
+                                                }
+                                              : null)
+                                        : () {
+                                            _showCoreSearchSelector(context, i);
+                                          },
+                                    decoration: InputDecoration(
+                                      filled: true,
+                                      fillColor: isReadOnlyRow
+                                          ? Colors.grey.shade100
+                                          : Colors.white,
+                                      hintText: isFixedMachineRow
+                                          ? 'Chọn máy ở Thông tin sản phẩm'
+                                          : (_ktvWarehouseCores.isEmpty
+                                                ? 'Kho trống!'
+                                                : (isCoreConfigMode && hasPos
+                                                      ? 'Chọn tên vật tư cho ${currentItem.corePositionLabel}...'
+                                                      : 'Chọn tên lõi / vật tư trong kho...')),
+                                      hintStyle: TextStyle(
+                                        fontSize: 13,
+                                        color: Colors.grey.shade400,
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                      isDense: true,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 0,
+                                          ),
+                                      prefixIconConstraints:
+                                          const BoxConstraints(
+                                            minWidth: 38,
+                                            minHeight: 40,
+                                          ),
+                                      prefixIcon: Padding(
+                                        padding: const EdgeInsets.only(
+                                          left: 8,
+                                          right: 6,
+                                        ),
+                                        child: Center(
+                                          widthFactor: 1,
+                                          child: isCoreConfigMode
+                                              ? Icon(
+                                                  Icons.inventory_2_outlined,
+                                                  size: 18,
+                                                  color: Colors.grey.shade600,
+                                                )
+                                              : Container(
+                                                  width: 22,
+                                                  height: 22,
+                                                  alignment: Alignment.center,
+                                                  decoration: BoxDecoration(
+                                                    color: ColorUtil
+                                                        .bangladeshGreen
+                                                        .withValues(
+                                                          alpha: 0.12,
+                                                        ),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          6,
+                                                        ),
+                                                  ),
+                                                  child: Text(
+                                                    "${i + 1}",
+                                                    style: const TextStyle(
+                                                      fontSize: 11.5,
+                                                      fontWeight:
+                                                          FontWeight.bold,
+                                                      color: ColorUtil
+                                                          .bangladeshGreen,
+                                                    ),
+                                                  ),
+                                                ),
+                                        ),
+                                      ),
+                                      suffixIconConstraints:
+                                          const BoxConstraints(
+                                            minWidth: 34,
+                                            minHeight: 40,
+                                          ),
+                                      suffixIcon: isReadOnlyRow
+                                          ? null
+                                          : (lstKeyValueCores[i]
+                                                    .key
+                                                    .text
+                                                    .isNotEmpty
+                                                ? InkWell(
+                                                    onTap: () {
+                                                      setState(() {
+                                                        lstKeyValueCores[i].key
+                                                            .clear();
+                                                        lstKeyValueCores[i]
+                                                            .value
+                                                            .clear();
+                                                        lstKeyValueCores[i]
+                                                                .quantity
+                                                                .text =
+                                                            '1';
+                                                        _syncMaintainScheduleWithReplacementCores();
+                                                        _recalculateTotal();
+                                                      });
+                                                    },
+                                                    child: Icon(
+                                                      Icons.close_rounded,
+                                                      size: 16,
+                                                      color:
+                                                          Colors.grey.shade600,
+                                                    ),
+                                                  )
+                                                : Icon(
+                                                    Icons
+                                                        .keyboard_arrow_down_rounded,
+                                                    size: 20,
+                                                    color: Colors.grey.shade600,
+                                                  )),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                        borderSide: BorderSide(
+                                          color: Colors.grey.shade300,
+                                        ),
+                                      ),
+                                      enabledBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                        borderSide: BorderSide(
+                                          color: Colors.grey.shade300,
+                                        ),
+                                      ),
+                                      focusedBorder: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(8),
+                                        borderSide: const BorderSide(
+                                          color: ColorUtil.bangladeshGreen,
+                                          width: 1.2,
+                                        ),
+                                      ),
+                                    ),
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w600,
+                                      color: ColorUtil.raisinBlack,
+                                    ),
                                   ),
                                 ),
                         ),
@@ -4022,8 +4279,11 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
           ),
         ),
         if (!(_isNewMachineMaintainMode &&
-            (_getSelectedNewMachineProduct()?.productFilterCores?.isNotEmpty ??
-                false)))
+                (_getSelectedNewMachineProduct()
+                        ?.productFilterCores
+                        ?.isNotEmpty ??
+                    false)) &&
+            _getExistingSelectedProductCores().isEmpty)
           Container(
             color: const Color(0xFFFFF3CD),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -4097,6 +4357,17 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                     maintainItem.selectedCores.length == 1 &&
                     maintainItem.selectedCores.first >= 1 &&
                     maintainItem.selectedCores.first <= newMachineCores.length)
+                ? maintainItem.selectedCores.first
+                : null;
+            final List<ProductFilterCoresModel> existingMachineCores =
+                _getExistingSelectedProductCores();
+            final int? existingMachineCoreNumber =
+                (!_isNewMachineMaintainMode &&
+                    !isVsbdRow &&
+                    maintainItem.selectedCores.length == 1 &&
+                    maintainItem.selectedCores.first >= 1 &&
+                    maintainItem.selectedCores.first <=
+                        existingMachineCores.length)
                 ? maintainItem.selectedCores.first
                 : null;
 
@@ -4288,6 +4559,259 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                     color: isNearestNextDate
                                         ? const Color(0xFFEA580C)
                                         : ColorUtil.raisinBlack,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            if (existingMachineCoreNumber != null) {
+              final core = existingMachineCores[existingMachineCoreNumber - 1];
+              final bool isBeingReplaced = lstKeyValueCores.any(
+                (row) =>
+                    !row.isOtherService &&
+                    row.key.text.trim().isNotEmpty &&
+                    row.selectedCores.contains(existingMachineCoreNumber),
+              );
+              final int? editedMonths =
+                  _editedCoreReplacementMonths[existingMachineCoreNumber];
+              final bool isCycleEdited = editedMonths != null;
+              final String? effectiveReplacementTime = isCycleEdited
+                  ? editedMonths.toString()
+                  : core.replacementTime;
+              final String cycleText =
+                  (effectiveReplacementTime ?? '').trim().isNotEmpty
+                  ? "${effectiveReplacementTime!.trim()} tháng"
+                  : "Chưa cài đặt";
+              final String coreName = (core.name ?? '').trim().isNotEmpty
+                  ? core.name!.trim()
+                  : (maintainItem.key.text.trim().isNotEmpty
+                        ? maintainItem.key.text.trim()
+                        : "Lõi $existingMachineCoreNumber");
+              final String lastDateText =
+                  (maintainItem.replaceDate ?? '').trim().isNotEmpty
+                  ? maintainItem.replaceDate!.trim()
+                  : "Chưa có";
+              final String nextDateText =
+                  maintainItem.value.text.trim().isNotEmpty
+                  ? maintainItem.value.text.trim()
+                  : "Chưa có";
+              final DateTime today = DateTime(
+                DateTime.now().year,
+                DateTime.now().month,
+                DateTime.now().day,
+              );
+              final DateTime? parsedNextDate = DateFormat(
+                "dd/MM/yyyy",
+              ).tryParse(nextDateText);
+              final bool isOverdue =
+                  !isBeingReplaced &&
+                  parsedNextDate != null &&
+                  parsedNextDate.isBefore(today);
+
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  border: Border(
+                    bottom: BorderSide(color: Colors.grey.shade200),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 48),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isBeingReplaced
+                                ? ColorUtil.bangladeshGreen
+                                : ColorUtil.bangladeshGreen.withValues(
+                                    alpha: 0.1,
+                                  ),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            "Lõi $existingMachineCoreNumber",
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: isBeingReplaced
+                                  ? Colors.white
+                                  : ColorUtil.bangladeshGreen,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            coreName,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: ColorUtil.raisinBlack,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.history_rounded,
+                          size: 13,
+                          color: isBeingReplaced
+                              ? ColorUtil.bangladeshGreen
+                              : Colors.grey.shade600,
+                        ),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            "Ngày thay: $lastDateText",
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: isBeingReplaced
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                              color: isBeingReplaced
+                                  ? ColorUtil.bangladeshGreen
+                                  : Colors.grey.shade700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        children: [
+                          InkWell(
+                            onTap: () => _showEditCoreCycleSheet(
+                              existingMachineCoreNumber,
+                              coreName,
+                              effectiveReplacementTime,
+                            ),
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isCycleEdited
+                                    ? ColorUtil.bangladeshGreen.withValues(
+                                        alpha: 0.12,
+                                      )
+                                    : Colors.grey.shade100,
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: isCycleEdited
+                                      ? ColorUtil.bangladeshGreen.withValues(
+                                          alpha: 0.4,
+                                        )
+                                      : Colors.grey.shade300,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.autorenew_rounded,
+                                    size: 13,
+                                    color: isCycleEdited
+                                        ? ColorUtil.bangladeshGreen
+                                        : Colors.grey.shade600,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    "Chu kỳ: $cycleText",
+                                    style: TextStyle(
+                                      fontSize: 11.5,
+                                      fontWeight: isCycleEdited
+                                          ? FontWeight.w600
+                                          : FontWeight.normal,
+                                      color: isCycleEdited
+                                          ? ColorUtil.bangladeshGreen
+                                          : Colors.grey.shade700,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.edit_outlined,
+                                    size: 12,
+                                    color: isCycleEdited
+                                        ? ColorUtil.bangladeshGreen
+                                        : Colors.grey.shade500,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isOverdue
+                                  ? const Color(0xFFFEF2F2)
+                                  : ColorUtil.bangladeshGreen.withValues(
+                                      alpha: 0.08,
+                                    ),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: isOverdue
+                                    ? const Color(0xFFFECACA)
+                                    : ColorUtil.bangladeshGreen.withValues(
+                                        alpha: 0.2,
+                                      ),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.event_available_outlined,
+                                  size: 13,
+                                  color: isOverdue
+                                      ? const Color(0xFFDC2626)
+                                      : ColorUtil.bangladeshGreen,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  "Thay tiếp: $nextDateText",
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: isOverdue || isBeingReplaced
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                    color: isOverdue
+                                        ? const Color(0xFFDC2626)
+                                        : (isBeingReplaced
+                                              ? ColorUtil.bangladeshGreen
+                                              : ColorUtil.raisinBlack),
                                   ),
                                 ),
                               ],
@@ -5171,6 +5695,10 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                         lstKeyValueCores[index]
                                           ..selectedCores = [coreNum]
                                           ..isOtherService = false;
+                                        _applyProductCoreNameToRow(
+                                          lstKeyValueCores[index],
+                                          onlyIfEmpty: false,
+                                        );
                                         _syncMaintainScheduleWithReplacementCores();
                                       });
                                       Navigator.pop(sheetContext);
@@ -5322,6 +5850,10 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                                     sorted.first,
                                                   ]
                                                   ..isOtherService = false;
+                                                _applyProductCoreNameToRow(
+                                                  lstKeyValueCores[index],
+                                                  onlyIfEmpty: false,
+                                                );
 
                                                 // Các lõi tiếp theo điền vào dòng trống kế tiếp hoặc tạo dòng mới
                                                 int insertPos = index + 1;
@@ -5341,20 +5873,31 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                                     lstKeyValueCores[insertPos]
                                                       ..selectedCores = [cNum]
                                                       ..isOtherService = false;
+                                                    _applyProductCoreNameToRow(
+                                                      lstKeyValueCores[insertPos],
+                                                      onlyIfEmpty: false,
+                                                    );
                                                   } else {
+                                                    final KeyValue
+                                                    newRow = KeyValue(
+                                                      TextEditingController(),
+                                                      TextEditingController(),
+                                                      null,
+                                                      [cNum],
+                                                      false,
+                                                    );
+                                                    _applyProductCoreNameToRow(
+                                                      newRow,
+                                                      onlyIfEmpty: true,
+                                                    );
                                                     lstKeyValueCores.insert(
                                                       insertPos,
-                                                      KeyValue(
-                                                        TextEditingController(),
-                                                        TextEditingController(),
-                                                        null,
-                                                        [cNum],
-                                                        false,
-                                                      ),
+                                                      newRow,
                                                     );
                                                   }
                                                   insertPos++;
                                                 }
+                                                _syncMaintainScheduleWithReplacementCores();
                                               });
                                               Navigator.pop(sheetContext);
                                             },
@@ -5402,6 +5945,10 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                                     ...tempSelectedCores,
                                                   ]
                                                   ..isOtherService = false;
+                                                _applyProductCoreNameToRow(
+                                                  lstKeyValueCores[index],
+                                                  onlyIfEmpty: false,
+                                                );
                                                 _syncMaintainScheduleWithReplacementCores();
                                               });
                                               Navigator.pop(sheetContext);
@@ -5448,6 +5995,12 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                             ? []
                                             : [...tempSelectedCores]
                                         ..isOtherService = tempIsOther;
+                                      if (!tempIsOther) {
+                                        _applyProductCoreNameToRow(
+                                          lstKeyValueCores[index],
+                                          onlyIfEmpty: false,
+                                        );
+                                      }
                                       _syncMaintainScheduleWithReplacementCores();
                                     });
                                     Navigator.pop(sheetContext);
@@ -6311,6 +6864,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                 onTap: () {
                   currentSelectedProductAllValue.text = name;
                   _syncSelectedMachineToCoreTable();
+                  _autoFillReplacementCoreNames(onlyIfEmpty: false);
                   setState(() {});
                   Navigator.pop(sheetContext);
                 },
@@ -6574,6 +7128,7 @@ class KeyValue {
   late TextEditingController quantity;
   List<int> selectedCores;
   bool isOtherService;
+  String? replaceDate;
 
   //late TextEditingController selectedDate;
   KeyValue(
@@ -6582,6 +7137,7 @@ class KeyValue {
     TextEditingController? quantity,
     List<int>? selectedCores,
     this.isOtherService = false,
+    this.replaceDate,
   ]) : selectedCores = selectedCores ?? [] {
     this.quantity = quantity ?? TextEditingController(text: "1");
   }

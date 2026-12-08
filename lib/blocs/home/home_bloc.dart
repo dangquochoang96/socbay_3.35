@@ -222,11 +222,16 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     HomeScreenGetListServiceEvent? event,
     Emitter<HomeState> emit,
   ) async {
-    allServices = App.instance.userApp!.isUserCustomer()
-        ? HomeServiceModel.serviceList
-        : App.instance.userApp!.isUserRole()
-        ? HomeServiceModel.staffServiceList
-        : HomeServiceModel.staffServiceListSale;
+    final user = App.instance.userApp!;
+    if (user.isAdminOrSuperAdmin) {
+      allServices = HomeServiceModel.staffServiceListSale;
+    } else if (user.isUserCustomer()) {
+      allServices = HomeServiceModel.serviceList;
+    } else if (user.isUserRole()) {
+      allServices = HomeServiceModel.staffServiceList;
+    } else {
+      allServices = HomeServiceModel.staffServiceListSale;
+    }
   }
 
   Future<void> _mapGetBannerEventToState(

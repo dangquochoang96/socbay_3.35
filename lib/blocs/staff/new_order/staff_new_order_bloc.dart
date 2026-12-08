@@ -294,11 +294,21 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
             listFilterId.add("0");
             listCoresName.add(filterCore.name!);
             listReplaceDate.add(
-              DateFormat("yyyy-MM-dd").format(DateTime.now()),
+              filterCore.replaceDate != null
+                  ? (filterCore.replaceDate!.contains("/")
+                        ? filterCore.replaceDate!.split("/").reversed.join("-")
+                        : filterCore.replaceDate!)
+                  : DateFormat("yyyy-MM-dd").format(DateTime.now()),
             );
             listNextDate.add(
-              filterCore.replaceDatePromise != null
-                  ? filterCore.replaceDatePromise!.split("/").reversed.join("-")
+              filterCore.replaceDatePromise != null &&
+                      filterCore.replaceDatePromise!.isNotEmpty
+                  ? (filterCore.replaceDatePromise!.contains("/")
+                        ? filterCore.replaceDatePromise!
+                              .split("/")
+                              .reversed
+                              .join("-")
+                        : filterCore.replaceDatePromise!)
                   : "",
             );
             listPrice.add(filterCore.price ?? "0");
@@ -321,11 +331,21 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
             listFilterId.add("0");
             listCoresName.add(filterCore.name!);
             listReplaceDate.add(
-              DateFormat("yyyy-MM-dd").format(DateTime.now()),
+              filterCore.replaceDate != null
+                  ? (filterCore.replaceDate!.contains("/")
+                        ? filterCore.replaceDate!.split("/").reversed.join("-")
+                        : filterCore.replaceDate!)
+                  : DateFormat("yyyy-MM-dd").format(DateTime.now()),
             );
             listNextDate.add(
-              filterCore.replaceDatePromise != null
-                  ? filterCore.replaceDatePromise!.split("/").reversed.join("-")
+              filterCore.replaceDatePromise != null &&
+                      filterCore.replaceDatePromise!.isNotEmpty
+                  ? (filterCore.replaceDatePromise!.contains("/")
+                        ? filterCore.replaceDatePromise!
+                              .split("/")
+                              .reversed
+                              .join("-")
+                        : filterCore.replaceDatePromise!)
                   : "",
             );
             listPrice.add(filterCore.price ?? "0");

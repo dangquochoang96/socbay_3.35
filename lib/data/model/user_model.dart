@@ -253,8 +253,11 @@ class UserModel {
   }
 
   // ==================== RBAC HELPERS ====================
+  bool get isAdminOrSuperAdmin =>
+      roles.contains('super-admin') || roles.contains('admin');
+
   bool get isSuperAdmin =>
-      roles.contains('super-admin') || roles.contains('admin') || isAdmin == 1;
+      isAdminOrSuperAdmin || isAdmin == 1;
 
   bool hasRole(String role) => isSuperAdmin || roles.contains(role);
 
