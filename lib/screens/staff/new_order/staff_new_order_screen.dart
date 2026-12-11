@@ -89,9 +89,11 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     _hasUserSelectedPayment = false;
     _bloc.paymentType = null;
     _bloc.add(StaffNewOrderInitEvent());
-    String dateDefault = DateTime.now()
-        .add(Duration(days: widget.isRent ? 91 : 183))
-        .toDateString(format: "dd/MM/yyyy");
+    String dateDefault = widget.isRent
+        ? _addMonths(DateTime.now(), 3).toDateString(format: "dd/MM/yyyy")
+        : DateTime.now()
+              .add(const Duration(days: 183))
+              .toDateString(format: "dd/MM/yyyy");
     final int initTaskType =
         int.tryParse(
           _bloc.taskModel?.type ?? _bloc.args['taskType']?.toString() ?? '',
@@ -129,6 +131,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     if (_hadReplacementCores && !_isNewInstallTask && !_isCoreConfigTask) {
       _populateDefaultMaintainSchedule(dateDefault);
     }
+    _ensureRentVsbdRow();
     _picker = ImagePicker();
     _fetchKtvWarehouse();
     currentSelectedProductAllValue.addListener(() {
@@ -251,21 +254,48 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     return candidate;
   }
 
-  int _getNextAvailableMaintainCoreNumber() {
-    final Set<int> usedCores = {};
-    for (final row in lstKeyValueMaintainCores) {
-      if (!row.isOtherService) {
-        usedCores.addAll(row.selectedCores);
-      }
-    }
-    int candidate = 1;
-    while (usedCores.contains(candidate)) {
-      candidate++;
-    }
-    return candidate;
-  }
+  // int _getNextAvailableMaintainCoreNumber() {
+  //   final Set<int> usedCores = {};
+  //   for (final row in lstKeyValueMaintainCores) {
+  //     if (!row.isOtherService) {
+  //       usedCores.addAll(row.selectedCores);
+  //     }
+  //   }
+  //   int candidate = 1;
+  //   while (usedCores.contains(candidate)) {
+  //     candidate++;
+  //   }
+  //   return candidate;
+  // }
 
   bool _hadReplacementCores = false;
+  bool _userRemovedRentVsbd = false;
+
+  KeyValue _buildRentVsbdMaintainRow() {
+    final String vsbdDate = _addMonths(
+      DateTime.now(),
+      3,
+    ).toDateString(format: "dd/MM/yyyy");
+    return KeyValue(
+      TextEditingController(text: "Vệ sinh bảo dưỡng"),
+      TextEditingController(text: vsbdDate),
+      null,
+      [],
+      true,
+    );
+  }
+
+  void _ensureRentVsbdRow() {
+    if (!widget.isRent || _userRemovedRentVsbd) return;
+    final bool hasVsbd = lstKeyValueMaintainCores.any(
+      (row) =>
+          row.isOtherService &&
+          row.key.text.trim().toLowerCase() == 'vệ sinh bảo dưỡng',
+    );
+    if (!hasVsbd) {
+      lstKeyValueMaintainCores.insert(0, _buildRentVsbdMaintainRow());
+    }
+  }
 
   bool get _hasReplacementCores =>
       _isNewMachineMaintainMode ||
@@ -276,9 +306,11 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
   void _populateDefaultMaintainSchedule([String? defaultDate]) {
     final String dateStr =
         defaultDate ??
-        DateTime.now()
-            .add(const Duration(days: 183))
-            .toDateString(format: "dd/MM/yyyy");
+        (widget.isRent
+            ? _addMonths(DateTime.now(), 3).toDateString(format: "dd/MM/yyyy")
+            : DateTime.now()
+                  .add(const Duration(days: 183))
+                  .toDateString(format: "dd/MM/yyyy"));
     final KeyValue comboRow = KeyValue(
       TextEditingController(),
       TextEditingController(text: dateStr),
@@ -317,6 +349,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     }
     _syncMaintainCoresFromProductFilterCores();
     _syncMaintainCoresFromSelectedNewMachine();
+    _ensureRentVsbdRow();
   }
 
   ProductModel? _getSelectedNewMachineProduct() {
@@ -364,14 +397,21 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       if (_lastSyncedNewMachineName.isNotEmpty) {
         _lastSyncedNewMachineName = '';
         _editedCoreReplacementMonths.clear();
-        lstKeyValueMaintainCores.clear();
+        lstKeyValueMaintainCores.removeWhere((row) => !row.isOtherService);
       }
+      _ensureRentVsbdRow();
       return;
     }
 
     final selectedProduct = _getSelectedNewMachineProduct();
-    if (selectedProduct == null || selectedProduct.id == null) return;
-    if (selectedName == _lastSyncedNewMachineName) return;
+    if (selectedProduct == null || selectedProduct.id == null) {
+      _ensureRentVsbdRow();
+      return;
+    }
+    if (selectedName == _lastSyncedNewMachineName) {
+      _ensureRentVsbdRow();
+      return;
+    }
 
     _lastSyncedNewMachineName = selectedName;
     _editedCoreReplacementMonths.clear();
@@ -381,7 +421,14 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
         .add(const Duration(days: 183))
         .toDateString(format: "dd/MM/yyyy");
 
-    lstKeyValueMaintainCores.clear();
+    final List<KeyValue> preservedOtherRows = lstKeyValueMaintainCores
+        .where((row) => row.isOtherService)
+        .toList();
+
+    lstKeyValueMaintainCores
+      ..clear()
+      ..addAll(preservedOtherRows);
+    _ensureRentVsbdRow();
     for (int i = 0; i < cores.length; i++) {
       final core = cores[i];
       final int coreNumber = i + 1;
@@ -537,6 +584,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       if (_isCoreConfigTask) {
         lstKeyValueMaintainCores.removeWhere((row) => !row.isOtherService);
       }
+      _ensureRentVsbdRow();
       return;
     }
 
@@ -546,6 +594,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       if (_isCoreConfigTask) {
         lstKeyValueMaintainCores.removeWhere((row) => !row.isOtherService);
       }
+      _ensureRentVsbdRow();
       return;
     }
 
@@ -619,6 +668,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       ..clear()
       ..addAll(preservedOtherRows)
       ..addAll(syncedCoreRows);
+    _ensureRentVsbdRow();
   }
 
   String? _getDefaultCoreName([int? type]) {
@@ -1253,9 +1303,39 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                 if (!_isCoreConfigTask || _isNewMachineMaintainMode)
                   _itemFilterCoreMaintainTable(),
                 _buildCard(
+                  padding: EdgeInsets.zero,
                   children: [
-                    _buildSectionTitle('Thanh toán', Icons.payment_outlined),
-                    _buildInfoRow(
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 12,
+                      ),
+                      decoration: const BoxDecoration(
+                        color: ColorUtil.bangladeshGreen,
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(16),
+                          topRight: Radius.circular(16),
+                        ),
+                      ),
+                      child: const Row(
+                        children: [
+                          Text(
+                            "Thanh toán",
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(12.0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _buildInfoRow(
                       'Tổng tiền',
                       Align(
                         alignment: Alignment.centerRight,
@@ -1679,6 +1759,9 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         ),
                       ),
                     ],
+                        ],
+                      ),
+                    ),
                   ],
                 ),
                 _buildSectionMedia(),
@@ -4961,6 +5044,12 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                   InkWell(
                     onTap: () {
                       setState(() {
+                        if (widget.isRent &&
+                            maintainItem.isOtherService &&
+                            maintainItem.key.text.trim().toLowerCase() ==
+                                'vệ sinh bảo dưỡng') {
+                          _userRemovedRentVsbd = true;
+                        }
                         lstKeyValueMaintainCores.removeAt(i);
                       });
                     },
