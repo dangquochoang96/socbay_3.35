@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 import 'package:geolocator/geolocator.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:socbay/application.dart';
 import 'package:socbay/services/location_api_service.dart';
 import 'package:socbay/services/location_task_handler.dart';
@@ -31,7 +30,7 @@ class LocationTrackingService {
       ),
       foregroundTaskOptions: ForegroundTaskOptions(
         eventAction: ForegroundTaskEventAction.repeat(10000),
-        autoRunOnBoot: true,
+        autoRunOnBoot: false,
         allowWakeLock: true,
         allowWifiLock: true,
       ),
@@ -58,7 +57,14 @@ class LocationTrackingService {
     });
   }
 
-  /// Xin đầy đủ quyền vị trí (Foreground & Background) và Thông báo
+  /// Kiểm tra quyền vị trí đã được cấp hay chưa
+  Future<bool> hasLocationPermission() async {
+    final permission = await Geolocator.checkPermission();
+    return permission == LocationPermission.whileInUse ||
+        permission == LocationPermission.always;
+  }
+
+  /// Xin quyền vị trí (Foreground Service) và Thông báo
   Future<bool> requestPermissions() async {
     // 1. Kiểm tra / Xin quyền Notification (Android 13+)
     NotificationPermission notificationPermissionStatus =
@@ -87,15 +93,7 @@ class LocationTrackingService {
       return false;
     }
 
-    // 4. Xin quyền Background Location (Android / iOS)
-    if (permission == LocationPermission.whileInUse) {
-      final bgStatus = await Permission.locationAlways.request();
-      if (bgStatus.isDenied || bgStatus.isPermanentlyDenied) {
-        // Vẫn có thể chạy khi Foreground Service đang hoạt động
-      }
-    }
-
-    // 5. Kiểm tra quyền bỏ qua tối ưu hóa Pin trên Android
+    // 4. Kiểm tra quyền bỏ qua tối ưu hóa Pin trên Android
     if (Platform.isAndroid) {
       if (!await FlutterForegroundTask.isIgnoringBatteryOptimizations) {
         await FlutterForegroundTask.requestIgnoreBatteryOptimization();

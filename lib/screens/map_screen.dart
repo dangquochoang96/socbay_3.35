@@ -9,6 +9,7 @@ import 'package:socbay/utils/color_util.dart';
 import 'package:socbay/utils/context_extension.dart';
 import 'package:socbay/utils/logger_util.dart';
 import 'package:socbay/widgets/dialog/custom_alert_dialog.dart';
+import 'package:socbay/widgets/dialog/location_disclosure_dialog.dart';
 import 'package:socbay/widgets/loading_indicator.dart';
 import 'package:socbay/widgets/my_app_bar.dart';
 import 'package:location/location.dart' as location_dart;
@@ -44,8 +45,12 @@ class MapScreenState extends State<MapScreen> {
   @override
   void initState() {
     super.initState();
-    _initGetGeoLocationPosition();
     _addressTextController = TextEditingController();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        _initGetGeoLocationPosition();
+      }
+    });
   }
 
   Future _initGetGeoLocationPosition() async {
@@ -193,20 +198,34 @@ class MapScreenState extends State<MapScreen> {
   }
 
   Future<bool> requestPermission() async {
+    final status = await Permission.location.status;
+    if (status.isGranted) {
+      return true;
+    }
+    if (!mounted) return false;
+    final agreed = await LocationDisclosureDialog.showForPurpose(
+      context,
+      purpose: LocationDisclosurePurpose.pickAddressOnMap,
+    );
+    if (!agreed) {
+      return false;
+    }
     if (await Permission.location.request().isGranted == true) {
       return true;
     } else {
-      CustomAlertDialog.show(
-        context,
-        leftText: "Cài đặt",
-        rightText: "Hủy",
-        isLeftPositive: true,
-        leftAction: () {
-          Navigator.pop(context);
-          openAppSettings();
-        },
-        content: 'Vui lòng cấp quyền chia sẻ vị trí.',
-      );
+      if (mounted) {
+        CustomAlertDialog.show(
+          context,
+          leftText: "Cài đặt",
+          rightText: "Hủy",
+          isLeftPositive: true,
+          leftAction: () {
+            Navigator.pop(context);
+            openAppSettings();
+          },
+          content: 'Vui lòng cấp quyền chia sẻ vị trí.',
+        );
+      }
       return false;
     }
   }

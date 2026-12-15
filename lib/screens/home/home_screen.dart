@@ -17,6 +17,7 @@ import 'package:socbay/routes.dart';
 import 'package:socbay/services/location_tracking_service.dart';
 import 'package:socbay/utils/context_extension.dart';
 import 'package:socbay/widgets/button_widget.dart';
+import 'package:socbay/widgets/dialog/location_disclosure_dialog.dart';
 import 'package:socbay/widgets/loading_indicator.dart';
 import 'package:socbay/widgets/my_app_bar.dart';
 import 'package:socbay/widgets/my_rich_text.dart';
@@ -1102,7 +1103,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 const SizedBox(height: 2),
                 Text(
                   _isTrackingShift
-                      ? "🚗 Đã đi: ${_shiftTotalDistanceKm.toStringAsFixed(2)} km (Đang chạy ngầm)"
+                      ? "🚗 Đã đi: ${_shiftTotalDistanceKm.toStringAsFixed(2)} km (Đang theo dõi ca)"
                       : "Gạt để bắt đầu tính quãng đường di chuyển",
                   style: TextStyle(
                     fontSize: 12,
@@ -1122,6 +1123,13 @@ class _HomeScreenState extends State<HomeScreen> {
             activeThumbColor: ColorUtil.bangladeshGreen,
             onChanged: (value) async {
               if (value) {
+                final agreed = await LocationDisclosureDialog.showForPurpose(
+                  context,
+                  purpose: LocationDisclosurePurpose.technicianShift,
+                );
+                if (!agreed) {
+                  return;
+                }
                 bool started = await LocationTrackingService.instance
                     .startTracking();
                 if (mounted) {

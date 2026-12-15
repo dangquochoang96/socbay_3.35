@@ -7,6 +7,7 @@ import 'package:socbay/blocs/home/hotline/hotline_screen_state.dart';
 import 'package:socbay/data/model/user_model.dart';
 import 'package:socbay/utils/image_util.dart';
 import 'package:socbay/utils/theme_util.dart';
+import 'package:socbay/widgets/dialog/location_disclosure_dialog.dart';
 import 'package:socbay/widgets/loading_indicator.dart';
 import 'package:socbay/widgets/my_app_bar.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -94,6 +95,14 @@ class _HotlineScreenState extends State<HotlineScreen> {
 
       LocationPermission permission = await Geolocator.checkPermission();
       if (permission == LocationPermission.denied) {
+        if (!mounted) return;
+        final agreed = await LocationDisclosureDialog.showForPurpose(
+          context,
+          purpose: LocationDisclosurePurpose.findNearbyTechnician,
+        );
+        if (!agreed) {
+          return;
+        }
         permission = await Geolocator.requestPermission();
         if (permission == LocationPermission.denied) {
           if (mounted) {
