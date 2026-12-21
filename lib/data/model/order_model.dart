@@ -68,17 +68,17 @@ class OrderModel {
 
     return OrderModel(
       id: _asInt(json['id']),
-      orderId: json['order_id'] as String?,
-      createdAt: json['created_at'] as String?,
-      ngaymua: json['ngaymua'] as String?,
-      updatedAt: json['updated_at'] as String?,
-      productId: json['product_id'] as String?,
-      price: json['price'] as String?,
-      count: json['count'] as String?,
-      filterCoreLevel: json['filter_core_level'] as String?,
-      address: json['address'] as String?,
-      productDetailCode: json['product_detail_code'] as String?,
-      orderTypeLabel: json['order_type_label'] as String?,
+      orderId: json['order_id']?.toString(),
+      createdAt: json['created_at']?.toString(),
+      ngaymua: json['ngaymua']?.toString(),
+      updatedAt: json['updated_at']?.toString(),
+      productId: json['product_id']?.toString(),
+      price: json['price']?.toString(),
+      count: json['count']?.toString(),
+      filterCoreLevel: json['filter_core_level']?.toString(),
+      address: json['address']?.toString(),
+      productDetailCode: json['product_detail_code']?.toString(),
+      orderTypeLabel: json['order_type_label']?.toString(),
       product: productJson != null ? MachineModel.fromJson(productJson) : null,
       orderFilterCoresModel: orderFilterCoresJson
           ?.map(_asMap)

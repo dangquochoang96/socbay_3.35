@@ -37,6 +37,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   List<UserModel> ktvList = [];
   bool isLoading = false;
   bool hasUnreadNotification = false;
+  int pendingCollectionCount = 0;
   int totalOrderAll = 0;
   double totalPriceAll = 0;
   double totalChietKhauAll = 0;
@@ -47,6 +48,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
     on<HomeScreenGetBlogsEvent>(_mapGetBlogsToState);
     on<HomeScreenGetListServiceEvent>(_mapGetListServiceEventToState);
     on<HomeScreenGetListBannerEvent>(_mapGetBannerEventToState);
+    on<HomeRefreshPendingCollectionEvent>(_mapRefreshPendingCollection);
   }
 
   FutureOr<void> _mapHomeStartedEventToState(
@@ -68,6 +70,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       _mapGetBannerEventToState(null, emit),
       _mapGetLastReplaceFilterCore(),
       _mapGetNotificationBadge(),
+      if (App.instance.userApp?.isUserRole() == true &&
+          App.instance.userApp?.isAdminOrSuperAdmin != true)
+        _mapGetPendingCollectionCount(),
       if (App.instance.userApp?.isUserRole() == false) _mapGetKtvList(),
     ]).then((value) {
       isLoading = false;
@@ -84,6 +89,32 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       }
     } catch (ex) {
       LoggerUtil.error(ex.toString());
+    }
+  }
+
+  Future<void> _mapGetPendingCollectionCount() async {
+    try {
+      final res = await apiRepository.getKtvCollections(
+        tab: 'pending_collect',
+        page: 1,
+        perPage: 1,
+      );
+      if (res.status == HttpStatus.ok && res.data != null) {
+        pendingCollectionCount = res.data!.summary.pendingCount;
+      }
+    } catch (ex) {
+      LoggerUtil.error(ex.toString());
+    }
+  }
+
+  FutureOr<void> _mapRefreshPendingCollection(
+    HomeRefreshPendingCollectionEvent event,
+    Emitter<HomeState> emit,
+  ) async {
+    if (App.instance.userApp?.isUserRole() == true &&
+        App.instance.userApp?.isAdminOrSuperAdmin != true) {
+      await _mapGetPendingCollectionCount();
+      emit(HomeInitialState());
     }
   }
 

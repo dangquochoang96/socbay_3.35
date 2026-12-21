@@ -142,14 +142,25 @@ class BaseAPI {
       // that falls out of the range of 2xx and is also not 304.
       if (exception.response != null) {
         if (exception.response?.data is! String) {
-          final String? message = exception.response?.data['message'];
-          if (isUseAccessToken &&
-              message != null &&
-              message == 'Unauthorized') {
-            _rootBloc.add(AccessTokenExpired());
-            return null;
+          final rawData = exception.response?.data;
+          if (rawData is Map) {
+            final Map<String, dynamic> mapData = Map<String, dynamic>.from(
+              rawData,
+            );
+            final String? message = mapData['message']?.toString();
+            if (isUseAccessToken &&
+                message != null &&
+                message == 'Unauthorized') {
+              _rootBloc.add(AccessTokenExpired());
+              return null;
+            }
+            if (!mapData.containsKey('status') &&
+                exception.response?.statusCode != null) {
+              mapData['status'] = exception.response!.statusCode;
+            }
+            return mapData;
           }
-          return exception.response?.data;
+          return rawData;
         } else {
           return _errorJson(
             status: exception.response?.statusCode ?? 400,

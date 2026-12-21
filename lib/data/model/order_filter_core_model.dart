@@ -43,39 +43,42 @@ class OrderFilterCoreModel {
 
   factory OrderFilterCoreModel.fromJson(Map<String, dynamic> json) =>
       OrderFilterCoreModel(
-        id: json['id'] as int?,
-        orderDetailId: json['order_detail_id'] as String?,
-        orderId: json['order_id'] as String?,
-        name: json['name'] as String?,
-        price: json['price'] as String?,
-        firstId: json['first_id'] as String?,
+        id: json['id'] is int
+            ? json['id'] as int
+            : int.tryParse(json['id']?.toString() ?? ''),
+        orderDetailId: json['order_detail_id']?.toString(),
+        orderId: json['order_id']?.toString(),
+        name: json['name']?.toString(),
+        price: json['price']?.toString(),
+        firstId: json['first_id']?.toString(),
         replaceDate:
-            json['replace_date'].toString().contains("-0001") ||
-                json['replace_date'] == null
+            json['replace_date'] == null ||
+                json['replace_date'].toString().contains("-0001") ||
+                json['replace_date'].toString().trim().isEmpty
             ? ""
             : DateFormat("dd/MM/yyyy")
                   .format(DateTime.parse(json['replace_date'].toString()))
                   .toString(),
-        createdAt: json['created_at'] as String?,
-        updatedAt: json['updated_at'] as String?,
+        createdAt: json['created_at']?.toString(),
+        updatedAt: json['updated_at']?.toString(),
         replaceDatePromise:
             json['replace_date_promise'] == null ||
                 json['replace_date_promise'].toString().contains("-0001") ||
-                json['replace_date_promise'].toString() == ""
+                json['replace_date_promise'].toString().trim().isEmpty
             ? ""
             : DateFormat("dd/MM/yyyy")
                   .format(
                     DateTime.parse(json['replace_date_promise'].toString()),
                   )
                   .toString(),
-        product: json['product'] as String?,
+        product: json['product']?.toString(),
         quantity: json['quantity'] != null
             ? int.tryParse(json['quantity'].toString())
             : (json['quantities'] != null
-                ? int.tryParse(json['quantities'].toString())
-                : null),
-        coreNumber: json['core_number']?.toString() ??
-            json['coreNumbers']?.toString(),
+                  ? int.tryParse(json['quantities'].toString())
+                  : null),
+        coreNumber:
+            json['core_number']?.toString() ?? json['coreNumbers']?.toString(),
         replacementTime: json['replacement_time']?.toString(),
       );
 

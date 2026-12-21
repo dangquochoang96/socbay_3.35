@@ -212,6 +212,16 @@ abstract final class ApiEndpoints {
       '/socbay/wallet/transaction/$transactionId';
 
   // =========================
+  // KTV COLLECTIONS (THU TIỀN HỘ)
+  // =========================
+  static const ktvCollections = '/socbay/ktv/collections';
+  static String ktvCollectionDetail(String billType, Object id) =>
+      '/socbay/ktv/collections/$billType/$id';
+  static String ktvCollectionConfirm(String billType, Object id) =>
+      '/socbay/ktv/collections/$billType/$id/confirm';
+  static const ktvWallet = '/socbay/ktv/wallet';
+
+  // =========================
   // LOCATION TRACK
   // =========================
   static const updateLocation = '/socbay/location/update';

@@ -507,6 +507,46 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
                               )),
                             ),
                           ),
+                          if (machine.orderTypeLabel != null &&
+                              machine.orderTypeLabel!.trim().isNotEmpty)
+                            Align(
+                              alignment: Alignment.topLeft,
+                              child: Container(
+                                padding: EdgeInsets.only(
+                                  top: MediaQuery.of(context).size.width * 0.01,
+                                ),
+                                child: RichText(
+                                  softWrap: true,
+                                  maxLines: 2,
+                                  text: TextSpan(
+                                    children: [
+                                      const TextSpan(
+                                        text: 'Loại đơn: ',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: ColorUtil.bangladeshGreen,
+                                          decorationThickness: 1,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: machine.orderTypeLabel!.trim(),
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: machine.orderTypeLabel!
+                                                  .toLowerCase()
+                                                  .contains('thuê')
+                                              ? const Color(0xFF1D4ED8)
+                                              : ColorUtil.green,
+                                          decorationThickness: 1,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
                           Align(
                             alignment: Alignment.topRight,
                             child: Container(

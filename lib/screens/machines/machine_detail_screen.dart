@@ -139,6 +139,33 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
               fontWeight: FontWeight.bold,
             ),
           ),
+          if (_bloc.order.orderTypeLabel != null &&
+              _bloc.order.orderTypeLabel!.trim().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              decoration: BoxDecoration(
+                color: _bloc.order.orderTypeLabel!
+                        .toLowerCase()
+                        .contains('thuê')
+                    ? const Color(0xFFEFF6FF)
+                    : const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                'Đơn ${_bloc.order.orderTypeLabel!.trim()}',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.bold,
+                  color: _bloc.order.orderTypeLabel!
+                          .toLowerCase()
+                          .contains('thuê')
+                      ? const Color(0xFF1D4ED8)
+                      : ColorUtil.green,
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -654,11 +681,21 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
   }
 
   Widget _buildMachineInfoCard() {
+    final orderTypeLabel = _bloc.order.orderTypeLabel?.trim() ?? '';
     return _buildCard(
       title: "Thông tin chung",
       icon: Icons.info_outline,
       child: Column(
         children: [
+          if (orderTypeLabel.isNotEmpty)
+            _buildInfoRow(
+              "Loại đơn",
+              orderTypeLabel,
+              valueColor: orderTypeLabel.toLowerCase().contains('thuê')
+                  ? const Color(0xFF1D4ED8)
+                  : ColorUtil.green,
+              isBold: true,
+            ),
           _buildInfoRow("Số cấp lọc", _bloc.order.filterCoreLevel ?? "0"),
           _buildInfoRow(
             "Ngày lắp máy",

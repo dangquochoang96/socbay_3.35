@@ -59,6 +59,12 @@ enum ApiType {
   walletAdvance,
   walletDeposit,
   deleteTransaction,
+
+  /// KTV COLLECTIONS (THU TIỀN HỘ)
+  ktvCollections,
+  ktvCollectionDetail,
+  ktvCollectionConfirm,
+  ktvWallet,
 }
 
 class ApiConfig {
@@ -333,6 +339,30 @@ class ApiManager {
         return ApiConfig(
           path: ApiEndpoints.deleteTransactions(additionalPath),
           method: HttpMethod.del,
+          headers: _defaultHeaders,
+        );
+      case ApiType.ktvCollections:
+        return ApiConfig(
+          path: ApiEndpoints.ktvCollections,
+          method: HttpMethod.get,
+          headers: _defaultHeaders,
+        );
+      case ApiType.ktvCollectionDetail:
+        return ApiConfig(
+          path: '${ApiEndpoints.ktvCollections}$additionalPath',
+          method: HttpMethod.get,
+          headers: _defaultHeaders,
+        );
+      case ApiType.ktvCollectionConfirm:
+        return ApiConfig(
+          path: '${ApiEndpoints.ktvCollections}$additionalPath',
+          method: HttpMethod.post,
+          headers: {'Accept': 'application/json'},
+        );
+      case ApiType.ktvWallet:
+        return ApiConfig(
+          path: ApiEndpoints.ktvWallet,
+          method: HttpMethod.get,
           headers: _defaultHeaders,
         );
     }

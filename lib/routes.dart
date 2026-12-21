@@ -3,6 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:socbay/blocs/staff/wallet/ktv_wallet_bloc.dart';
 import 'package:socbay/screens/wallet/ktv_wallet.dart';
+import 'package:socbay/blocs/staff/ktv_collection/ktv_collection_list_bloc.dart';
+import 'package:socbay/blocs/staff/ktv_collection/ktv_collection_detail_bloc.dart';
+import 'package:socbay/screens/staff/ktv_collection/ktv_collection_list_screen.dart';
+import 'package:socbay/screens/staff/ktv_collection/ktv_collection_detail_screen.dart';
 import 'package:socbay/blocs/auth/forgot_password/forgot_password_screen_bloc.dart';
 import 'package:socbay/blocs/auth/new_password/new_password_screen_bloc.dart';
 import 'package:socbay/blocs/auth/verify_otp/verify_otp_screen_bloc.dart';
@@ -178,6 +182,8 @@ class Routes {
   static const String hrManagementSummary = '/hrManagementSummary';
   static const String taskTimelineScreen = '/taskTimelineScreen';
   static const String ktvWalletScreen = '/ktvWalletScreen';
+  static const String ktvCollectionListScreen = '/ktvCollectionListScreen';
+  static const String ktvCollectionDetailScreen = '/ktvCollectionDetailScreen';
   static const String customerOrderListScreen = '/customerOrderListScreen';
   static const String staffQrPaymentScreen = '/staffQrPaymentScreen';
   CupertinoPageRoute routePage(RouteSettings settings) {
@@ -611,6 +617,27 @@ class Routes {
             return BlocProvider<KtvWalletBloc>(
               create: (context) => KtvWalletBloc(apiRepository: apiRepository),
               child: const KtvWalletScreen(),
+            );
+          case ktvCollectionListScreen:
+            return BlocProvider<KtvCollectionListBloc>(
+              create: (context) =>
+                  KtvCollectionListBloc(apiRepository: apiRepository),
+              child: const KtvCollectionListScreen(),
+            );
+          case ktvCollectionDetailScreen:
+            final args = settings.arguments as Map<String, dynamic>? ?? {};
+            final billType = args['billType']?.toString() ?? 'payment';
+            final id = args['id'] is int
+                ? args['id'] as int
+                : int.tryParse(args['id']?.toString() ?? '') ?? 0;
+            final code = args['code']?.toString();
+            return BlocProvider<KtvCollectionDetailBloc>(
+              create: (context) => KtvCollectionDetailBloc(
+                apiRepository: apiRepository,
+                billType: billType,
+                billId: id,
+              ),
+              child: KtvCollectionDetailScreen(initialCode: code),
             );
         }
         return const Scaffold();

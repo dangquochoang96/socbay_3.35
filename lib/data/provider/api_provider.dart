@@ -32,6 +32,7 @@ import 'package:socbay/data/model/user_model.dart';
 import 'package:socbay/data/model/kpi_model.dart';
 import 'package:socbay/data/model/user_profile.dart';
 import 'package:socbay/data/model/user_attendance_model.dart';
+import 'package:socbay/data/model/ktv_collection_model.dart';
 import 'package:socbay/data/model/wallet_model.dart';
 import 'package:socbay/data/response/api_response.dart';
 import 'package:socbay/utils/logger_util.dart';
@@ -1292,6 +1293,312 @@ class ApiProvider {
       return DefaultResponse.fromJson(Map<String, dynamic>.from(resJson));
     } catch (e) {
       return DefaultResponse.withError(Error(message: e.toString()));
+    }
+  }
+
+  String _extractKtvApiError(
+    Map<String, dynamic> resJson, {
+    int? statusCode,
+    String fallback = 'Đã xảy ra lỗi, vui lòng thử lại.',
+  }) {
+    final errors = resJson['errors'];
+    if (errors is Map && errors.isNotEmpty) {
+      final List<String> details = [];
+      for (final value in errors.values) {
+        if (value is List) {
+          for (final item in value) {
+            final text = item?.toString().trim() ?? '';
+            if (text.isNotEmpty) details.add(text);
+          }
+        } else if (value != null && value.toString().trim().isNotEmpty) {
+          details.add(value.toString().trim());
+        }
+      }
+      if (details.isNotEmpty) {
+        return details.join('\n');
+      }
+    }
+
+    final msg = resJson['message']?.toString().trim() ?? '';
+    if (msg.isNotEmpty) {
+      return msg;
+    }
+
+    if (statusCode == 403) {
+      return 'Bạn không có quyền thực hiện thao tác này hoặc phiếu thu không được gán cho bạn.';
+    }
+    if (statusCode == 422) {
+      return 'Dữ liệu xác nhận không hợp lệ. Vui lòng kiểm tra lại.';
+    }
+    return fallback;
+  }
+
+  bool _isKtvErrorResponse(Map<String, dynamic> resJson) {
+    final rawStatus = resJson['status'];
+    if (rawStatus is int && rawStatus >= 400) return true;
+    if (rawStatus is String) {
+      final parsed = int.tryParse(rawStatus);
+      if (parsed != null && parsed >= 400) return true;
+    }
+    if (resJson['errors'] is Map && (resJson['errors'] as Map).isNotEmpty) {
+      return true;
+    }
+    return false;
+  }
+
+  int _resolveErrorStatus(Map<String, dynamic> resJson) {
+    final rawStatus = resJson['status'];
+    if (rawStatus is int && rawStatus >= 400) return rawStatus;
+    if (rawStatus is String) {
+      final parsed = int.tryParse(rawStatus);
+      if (parsed != null && parsed >= 400) return parsed;
+    }
+    if (resJson['errors'] is Map) return 422;
+    return HttpStatus.internalServerError;
+  }
+
+  Future<DefaultResponse<KtvCollectionListResponse>> getKtvCollections({
+    String tab = 'pending_collect',
+    String? search,
+    int page = 1,
+    int perPage = 20,
+  }) async {
+    try {
+      final Map<String, dynamic> queryParams = {
+        'tab': tab,
+        'page': page.toString(),
+        'per_page': perPage.toString(),
+      };
+      if (search != null && search.trim().isNotEmpty) {
+        queryParams['search'] = search.trim();
+      }
+
+      final dynamic rawRes = await _baseAPI.request(
+        manager: ApiManager(ApiType.ktvCollections),
+        queryParams: queryParams,
+      );
+      if (rawRes is! Map) {
+        return DefaultResponse(
+          status: HttpStatus.unauthorized,
+          message: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.',
+        );
+      }
+
+      final resJson = Map<String, dynamic>.from(rawRes);
+      if (_isKtvErrorResponse(resJson)) {
+        final statusCode = _resolveErrorStatus(resJson);
+        return DefaultResponse(
+          status: statusCode,
+          message: _extractKtvApiError(
+            resJson,
+            statusCode: statusCode,
+            fallback: 'Không thể tải danh sách thu tiền hộ.',
+          ),
+        );
+      }
+
+      final payload =
+          (resJson['data'] is Map &&
+              (resJson['data'] as Map).containsKey('data'))
+          ? Map<String, dynamic>.from(resJson['data'] as Map)
+          : resJson;
+
+      return DefaultResponse(
+        status: HttpStatus.ok,
+        message: resJson['message']?.toString(),
+        data: KtvCollectionListResponse.fromJson(payload),
+      );
+    } catch (e) {
+      return DefaultResponse(
+        status: HttpStatus.internalServerError,
+        message: 'Không thể tải danh sách thu tiền hộ: $e',
+      );
+    }
+  }
+
+  Future<DefaultResponse<KtvCollectionDetail>> getKtvCollectionDetail({
+    required String billType,
+    required int id,
+  }) async {
+    try {
+      final dynamic rawRes = await _baseAPI.request(
+        manager: ApiManager(
+          ApiType.ktvCollectionDetail,
+          additionalPath: '/$billType/$id',
+        ),
+      );
+      if (rawRes is! Map) {
+        return DefaultResponse(
+          status: HttpStatus.unauthorized,
+          message: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.',
+        );
+      }
+
+      final resJson = Map<String, dynamic>.from(rawRes);
+      if (_isKtvErrorResponse(resJson)) {
+        final statusCode = _resolveErrorStatus(resJson);
+        return DefaultResponse(
+          status: statusCode,
+          message: _extractKtvApiError(
+            resJson,
+            statusCode: statusCode,
+            fallback: 'Không thể tải chi tiết phiếu thu.',
+          ),
+        );
+      }
+
+      final detailData = resJson['data'];
+      if (detailData is! Map) {
+        return DefaultResponse(
+          status: HttpStatus.notFound,
+          message: _extractKtvApiError(
+            resJson,
+            fallback: 'Không tìm thấy thông tin phiếu thu.',
+          ),
+        );
+      }
+
+      return DefaultResponse(
+        status: HttpStatus.ok,
+        message: resJson['message']?.toString(),
+        data: KtvCollectionDetail.fromJson(
+          Map<String, dynamic>.from(detailData),
+        ),
+      );
+    } catch (e) {
+      return DefaultResponse(
+        status: HttpStatus.internalServerError,
+        message: 'Không thể tải chi tiết phiếu thu: $e',
+      );
+    }
+  }
+
+  Future<DefaultResponse<KtvCollectionConfirmResult>> confirmKtvCollection({
+    required String billType,
+    required int id,
+    required int ktvCollectionMethod,
+    required List<File> proofImages,
+    String? notes,
+  }) async {
+    try {
+      final Map<String, dynamic> dataMap = {
+        'ktv_collection_method': ktvCollectionMethod.toString(),
+      };
+      if (notes != null && notes.trim().isNotEmpty) {
+        dataMap['notes'] = notes.trim();
+      }
+      final List<MultipartFile> files = [];
+      for (final image in proofImages) {
+        files.add(
+          await MultipartFile.fromFile(
+            image.path,
+            filename: path_manager.basename(image.path),
+          ),
+        );
+      }
+      dataMap['proof_images[]'] = files;
+
+      final FormData formData = FormData.fromMap(dataMap);
+      final dynamic rawRes = await _baseAPI.request(
+        manager: ApiManager(
+          ApiType.ktvCollectionConfirm,
+          additionalPath: '/$billType/$id/confirm',
+        ),
+        bodyParams: formData,
+      );
+
+      if (rawRes is! Map) {
+        return DefaultResponse(
+          status: HttpStatus.unauthorized,
+          message: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.',
+        );
+      }
+
+      final resJson = Map<String, dynamic>.from(rawRes);
+      if (_isKtvErrorResponse(resJson)) {
+        final statusCode = _resolveErrorStatus(resJson);
+        return DefaultResponse(
+          status: statusCode,
+          message: _extractKtvApiError(
+            resJson,
+            statusCode: statusCode,
+            fallback: 'Xác nhận thu tiền thất bại.',
+          ),
+        );
+      }
+
+      final confirmData = resJson['data'];
+      return DefaultResponse(
+        status: HttpStatus.ok,
+        message: resJson['message']?.toString() ?? 'Xác nhận thu tiền thành công.',
+        data: confirmData is Map
+            ? KtvCollectionConfirmResult.fromJson(
+                Map<String, dynamic>.from(confirmData),
+              )
+            : null,
+      );
+    } catch (e) {
+      return DefaultResponse(
+        status: HttpStatus.internalServerError,
+        message: 'Xác nhận thu tiền thất bại: $e',
+      );
+    }
+  }
+
+  Future<DefaultResponse<KtvWalletOverview>> getKtvWalletOverview({
+    int page = 1,
+    int perPage = 20,
+    int? type,
+  }) async {
+    try {
+      final Map<String, dynamic> queryParams = {
+        'page': page.toString(),
+        'per_page': perPage.toString(),
+      };
+      if (type != null) {
+        queryParams['type'] = type.toString();
+      }
+
+      final dynamic rawRes = await _baseAPI.request(
+        manager: ApiManager(ApiType.ktvWallet),
+        queryParams: queryParams,
+      );
+      if (rawRes is! Map) {
+        return DefaultResponse(
+          status: HttpStatus.unauthorized,
+          message: 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.',
+        );
+      }
+
+      final resJson = Map<String, dynamic>.from(rawRes);
+      if (_isKtvErrorResponse(resJson)) {
+        final statusCode = _resolveErrorStatus(resJson);
+        return DefaultResponse(
+          status: statusCode,
+          message: _extractKtvApiError(
+            resJson,
+            statusCode: statusCode,
+            fallback: 'Không thể tải thông tin ví KTV.',
+          ),
+        );
+      }
+
+      final payload =
+          (resJson['data'] is Map &&
+              (resJson['data'] as Map).containsKey('wallet'))
+          ? Map<String, dynamic>.from(resJson['data'] as Map)
+          : resJson;
+
+      return DefaultResponse(
+        status: HttpStatus.ok,
+        message: resJson['message']?.toString(),
+        data: KtvWalletOverview.fromJson(payload),
+      );
+    } catch (e) {
+      return DefaultResponse(
+        status: HttpStatus.internalServerError,
+        message: 'Không thể tải thông tin ví KTV: $e',
+      );
     }
   }
 }

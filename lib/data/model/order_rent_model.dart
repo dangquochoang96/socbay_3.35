@@ -32,17 +32,19 @@ class OrderRent {
   });
 
   factory OrderRent.fromJson(Map<String, dynamic> json) => OrderRent(
-    id: json["id"] as int?,
-    orderId: json["order_id"] as String?,
-    orderDetailId: json["order_detail_id"] as String?,
-    monthlyRent: json["monthly_rent"] as String?,
-    rentalPeriod: json["rental_period"] as String?,
-    deposits: json["deposits"] as String?,
-    amountPaid: json["amount_paid"] as String?,
-    dept: json["dept"] as String?,
-    rentStatus: json["rent_status"] as String?,
-    rentalDate: json["rental_date"] as String?,
-    rentalEndDate: json["rental_end_date"] as String?,
+    id: json["id"] is int
+        ? json["id"] as int
+        : int.tryParse(json["id"]?.toString() ?? ''),
+    orderId: json["order_id"]?.toString(),
+    orderDetailId: json["order_detail_id"]?.toString(),
+    monthlyRent: json["monthly_rent"]?.toString(),
+    rentalPeriod: json["rental_period"]?.toString(),
+    deposits: json["deposits"]?.toString(),
+    amountPaid: json["amount_paid"]?.toString(),
+    dept: json["dept"]?.toString(),
+    rentStatus: json["rent_status"]?.toString(),
+    rentalDate: json["rental_date"]?.toString(),
+    rentalEndDate: json["rental_end_date"]?.toString(),
   );
 
   Map<String, dynamic> toJson() => {

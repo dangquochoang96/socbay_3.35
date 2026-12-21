@@ -21,6 +21,7 @@ import 'package:socbay/data/model/task_model.dart';
 import 'package:socbay/data/model/user_address.dart';
 import 'package:socbay/data/model/user_model.dart';
 import 'package:socbay/data/model/user_profile.dart';
+import 'package:socbay/data/model/ktv_collection_model.dart';
 import 'package:socbay/data/model/wallet_model.dart';
 import 'package:socbay/data/response/api_response.dart';
 
@@ -126,4 +127,28 @@ abstract class BaseApiRepository {
     List<File>? proofImages,
   });
   Future<DefaultResponse> deleteTransaction(int transactionId);
+
+  /// KTV COLLECTIONS (THU TIỀN HỘ)
+  Future<DefaultResponse<KtvCollectionListResponse>> getKtvCollections({
+    String tab = 'pending_collect',
+    String? search,
+    int page = 1,
+    int perPage = 20,
+  });
+  Future<DefaultResponse<KtvCollectionDetail>> getKtvCollectionDetail({
+    required String billType,
+    required int id,
+  });
+  Future<DefaultResponse<KtvCollectionConfirmResult>> confirmKtvCollection({
+    required String billType,
+    required int id,
+    required int ktvCollectionMethod,
+    required List<File> proofImages,
+    String? notes,
+  });
+  Future<DefaultResponse<KtvWalletOverview>> getKtvWalletOverview({
+    int page = 1,
+    int perPage = 20,
+    int? type,
+  });
 }

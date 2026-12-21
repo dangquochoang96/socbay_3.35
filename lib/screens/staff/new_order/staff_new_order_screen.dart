@@ -60,10 +60,14 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
   bool _showRentalDetails = false;
   bool _isMachineCoresExpanded = true;
   final Map<int, int> _editedCoreReplacementMonths = {};
-  DateTime _selectedEndDate = DateTime.now();
+  DateTime _selectedEndDate = DateTime.now().add(
+    const Duration(days: 60 * 30),
+  );
 
-  final TextEditingController _rentalDurationController =
-      TextEditingController();
+  final TextEditingController _rentalDurationController = TextEditingController(
+    text: '60',
+  );
+  final FocusNode _rentalDurationFocusNode = FocusNode();
   final TextEditingController _depositController = TextEditingController();
   final TextEditingController _monthlyPaymentController =
       TextEditingController();
@@ -153,6 +157,15 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     });
     _rentalDurationController.addListener(() {
       _calculateEndDate();
+    });
+    _rentalDurationFocusNode.addListener(() {
+      if (!_rentalDurationFocusNode.hasFocus) {
+        final int? months = int.tryParse(_rentalDurationController.text.trim());
+        if (months == null || months < 3) {
+          _rentalDurationController.text = '3';
+          _calculateEndDate();
+        }
+      }
     });
     _recalculateTotal();
     super.initState();
@@ -757,6 +770,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     if (_rentalDurationController.text.isNotEmpty) {
       try {
         int rentalDuration = int.parse(_rentalDurationController.text);
+        if (rentalDuration < 3) return;
         setState(() {
           _selectedEndDate = DateTime.now().add(
             Duration(days: rentalDuration * 30),
@@ -764,7 +778,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
         });
       } catch (e) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Vui lòng nhập số ngày hợp lệ.')),
+          const SnackBar(content: Text('Vui lòng nhập số tháng hợp lệ.')),
         );
       }
     }
@@ -775,6 +789,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     _bloc.close();
     lstKeyValueCores.clear();
     lstKeyValueMaintainCores.clear();
+    _rentalDurationFocusNode.dispose();
     _noteController.dispose();
     _cashAmountController.dispose();
     _transferAmountController.dispose();
@@ -1175,6 +1190,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                               _buildTextFieldWrapper(
                                 TextField(
                                   controller: _rentalDurationController,
+                                  focusNode: _rentalDurationFocusNode,
                                   keyboardType: TextInputType.number,
                                   inputFormatters: [
                                     FilteringTextInputFormatter.digitsOnly,
@@ -1185,7 +1201,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                     contentPadding: EdgeInsets.symmetric(
                                       vertical: 10,
                                     ),
-                                    hintText: 'Số tháng...',
+                                    hintText: 'Tối thiểu 3 tháng...',
                                   ),
                                 ),
                               ),
@@ -1787,6 +1803,17 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                       context.showSnackBar('Vui lòng chọn sản phẩm');
                       return;
                     }
+                    if (widget.isRent && _showRentalDetails) {
+                      final int? rentalMonths = int.tryParse(
+                        _rentalDurationController.text.trim(),
+                      );
+                      if (rentalMonths == null || rentalMonths < 3) {
+                        context.showSnackBar(
+                          'Thời gian thuê tối thiểu là 3 tháng',
+                        );
+                        return;
+                      }
+                    }
                     _syncSelectedMachineToCoreTable();
                     List<OrderFilterCoreModel> lst1 = [];
                     List<OrderFilterCoreModel> lst2 = [];
@@ -2015,6 +2042,17 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                           getProductNew.isEmpty) {
                         context.showSnackBar('Vui lòng chọn sản phẩm');
                         return;
+                      }
+                      if (widget.isRent && _showRentalDetails) {
+                        final int? rentalMonths = int.tryParse(
+                          _rentalDurationController.text.trim(),
+                        );
+                        if (rentalMonths == null || rentalMonths < 3) {
+                          context.showSnackBar(
+                            'Thời gian thuê tối thiểu là 3 tháng',
+                          );
+                          return;
+                        }
                       }
                       _bloc.total =
                           int.tryParse(

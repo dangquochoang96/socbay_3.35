@@ -98,6 +98,11 @@ class HomeServiceModel {
       des: 'Quản lý ví KTV',
       name: 'QUẢN LÝ VÍ',
     ),
+    HomeServiceModel(
+      image: Images.iconPoint,
+      des: 'Thu tiền hộ khách hàng',
+      name: 'THU TIỀN HỘ',
+    ),
   ];
   static List<HomeServiceModel> staffServiceListSale = [
     HomeServiceModel(

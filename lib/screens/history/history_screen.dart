@@ -481,12 +481,57 @@ class _HistoryScreenState extends State<HistoryScreen>
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
+                          if (machine.orderTypeLabel != null &&
+                              machine.orderTypeLabel!.trim().isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: machine.orderTypeLabel!
+                                        .toLowerCase()
+                                        .contains('thuê')
+                                    ? const Color(0xFFEFF6FF)
+                                    : const Color(0xFFECFDF5),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                'Đơn ${machine.orderTypeLabel!.trim()}',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: machine.orderTypeLabel!
+                                          .toLowerCase()
+                                          .contains('thuê')
+                                      ? const Color(0xFF1D4ED8)
+                                      : ColorUtil.green,
+                                ),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
                   ],
                 ),
                 const Divider(height: 24, color: Color(0xFFEFEFEF)),
+                if (machine.orderTypeLabel != null &&
+                    machine.orderTypeLabel!.trim().isNotEmpty) ...[
+                  _buildHistoryInfoRow(
+                    Icons.sell_outlined,
+                    'Loại đơn',
+                    machine.orderTypeLabel!.trim(),
+                    valueColor: machine.orderTypeLabel!
+                            .toLowerCase()
+                            .contains('thuê')
+                        ? const Color(0xFF1D4ED8)
+                        : ColorUtil.green,
+                    isBoldValue: true,
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 _buildHistoryInfoRow(
                   Icons.calendar_today_outlined,
                   'Ngày mua',

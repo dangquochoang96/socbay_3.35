@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -11,6 +13,7 @@ import 'package:socbay/blocs/home/home_event.dart';
 import 'package:socbay/blocs/home/home_state.dart';
 import 'package:socbay/config/app_config.dart';
 import 'package:socbay/constants/constants.dart';
+import 'package:socbay/data/event_bus/event_bus_event.dart';
 import 'package:socbay/data/model/home_service_model.dart';
 import 'package:socbay/data/model/order_detail_model.dart';
 import 'package:socbay/routes.dart';
@@ -44,6 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
   late HomeBloc _bloc;
   bool _isTrackingShift = false;
   double _shiftTotalDistanceKm = 0.0;
+  StreamSubscription? _ktvCollectionsReloadSub;
 
   @override
   void initState() {
@@ -58,11 +62,19 @@ class _HomeScreenState extends State<HomeScreen> {
       LocationTrackingService.instance.addTaskDataCallback(
         _onLocationDataReceived,
       );
+      _ktvCollectionsReloadSub = App.instance.eventBus
+          .on<EventBusReloadKtvCollectionsEvent>()
+          .listen((_) {
+            if (mounted) {
+              _bloc.add(HomeRefreshPendingCollectionEvent());
+            }
+          });
     }
   }
 
   @override
   void dispose() {
+    _ktvCollectionsReloadSub?.cancel();
     if (App.instance.userApp?.isUserRole() == true) {
       LocationTrackingService.instance.removeTaskDataCallback(
         _onLocationDataReceived,
@@ -228,7 +240,7 @@ class _HomeScreenState extends State<HomeScreen> {
       return _buildEmptyMachineWidget(context);
     } else {
       return SizedBox(
-        height: 470,
+        height: 505,
         child: ListView.builder(
           shrinkWrap: false,
           scrollDirection: Axis.horizontal,
@@ -352,11 +364,17 @@ class _HomeScreenState extends State<HomeScreen> {
                 width: MediaQuery.of(context).size.width * 0.5,
               ),
             ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsets.all(16),
-              width: MediaQuery.of(context).size.width * 0.74,
-              child: Column(
+            const SizedBox(height: 8),
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 10,
+                ),
+                child: SizedBox(
+                  width: MediaQuery.of(context).size.width * 0.74,
+                  child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
@@ -370,6 +388,36 @@ class _HomeScreenState extends State<HomeScreen> {
                       fontSize: 16,
                     ),
                   ),
+                  if (machine.orderTypeLabel != null &&
+                      machine.orderTypeLabel!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: machine.orderTypeLabel!
+                                .toLowerCase()
+                                .contains('thuê')
+                            ? const Color(0xFFEFF6FF)
+                            : const Color(0xFFECFDF5),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        'Đơn ${machine.orderTypeLabel!.trim()}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.bold,
+                          color: machine.orderTypeLabel!
+                                  .toLowerCase()
+                                  .contains('thuê')
+                              ? const Color(0xFF1D4ED8)
+                              : ColorUtil.green,
+                        ),
+                      ),
+                    ),
+                  ],
                   Wrap(
                     //mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     spacing: 8.0, // gap between adjacent chips
@@ -528,6 +576,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
                 ],
+              ),
+                ),
               ),
             ),
           ],
@@ -881,6 +931,14 @@ class _HomeScreenState extends State<HomeScreen> {
             Navigator.pushNamed(context, Routes.warehouseScreen);
           } else if (index == 4) {
             Navigator.pushNamed(context, Routes.ktvWalletScreen);
+          } else if (index == 5) {
+            Navigator.pushNamed(context, Routes.ktvCollectionListScreen).then((
+              _,
+            ) {
+              if (mounted) {
+                _bloc.add(HomeRefreshPendingCollectionEvent());
+              }
+            });
           }
         } else {
           if (index == 0) {
@@ -896,67 +954,101 @@ class _HomeScreenState extends State<HomeScreen> {
           }
         }
       },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(
-            color: ColorUtil.bangladeshGreen.withValues(alpha: 0.4),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: ColorUtil.bangladeshGreen.withValues(alpha: 0.4),
+              ),
+              borderRadius: BorderRadius.circular(12.0),
+            ),
+            child: Column(
+              children: [
+                ImageUtil.loadAssetsImage(
+                  fileName: itemHomeService.image ?? "",
+                  width: widthImage,
+                  height: heightImage,
+                ),
+                const SizedBox(height: 7),
+                if (!isAdminOrSuperAdmin &&
+                    user?.isUserCustomer() == true &&
+                    index == 4) ...[
+                  SizedBox(
+                    height: 30,
+                    child: Text(
+                      itemHomeService.name ?? "",
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: ColorUtil.red,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ] else ...[
+                  SizedBox(
+                    height: 30,
+                    child: Text(
+                      itemHomeService.name ?? "",
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        color: ColorUtil.bangladeshGreen,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+                Html(
+                  data: itemHomeService.des ?? "",
+                  style: {
+                    '#': Style(
+                      fontSize: FontSize(11),
+                      maxLines: 3,
+                      textOverflow: TextOverflow.ellipsis,
+                      color: Colors.black,
+                      textAlign: TextAlign.center,
+                    ),
+                  },
+                ),
+              ],
+            ),
           ),
-          borderRadius: BorderRadius.circular(12.0),
-        ),
-        child: Column(
-          children: [
-            ImageUtil.loadAssetsImage(
-              fileName: itemHomeService.image ?? "",
-              width: widthImage,
-              height: heightImage,
-            ),
-            const SizedBox(height: 7),
-            if (!isAdminOrSuperAdmin &&
-                user?.isUserCustomer() == true &&
-                index == 4) ...[
-              SizedBox(
-                height: 30,
+          if (!isAdminOrSuperAdmin &&
+              user?.isUserRole() == true &&
+              index == 5 &&
+              _bloc.pendingCollectionCount > 0)
+            Positioned(
+              top: -6,
+              right: -6,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                constraints: const BoxConstraints(minWidth: 22, minHeight: 22),
+                decoration: BoxDecoration(
+                  color: ColorUtil.red,
+                  borderRadius: BorderRadius.circular(999),
+                  border: Border.all(color: Colors.white, width: 1.5),
+                ),
+                alignment: Alignment.center,
                 child: Text(
-                  itemHomeService.name ?? "",
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
+                  _bloc.pendingCollectionCount > 99
+                      ? '99+'
+                      : '${_bloc.pendingCollectionCount}',
                   style: const TextStyle(
-                    fontSize: 13,
-                    color: ColorUtil.red,
+                    color: Colors.white,
+                    fontSize: 11,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
               ),
-            ] else ...[
-              SizedBox(
-                height: 30,
-                child: Text(
-                  itemHomeService.name ?? "",
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: ColorUtil.bangladeshGreen,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-            Html(
-              data: itemHomeService.des ?? "",
-              style: {
-                '#': Style(
-                  fontSize: FontSize(11),
-                  maxLines: 3,
-                  textOverflow: TextOverflow.ellipsis,
-                  color: Colors.black,
-                  textAlign: TextAlign.center,
-                ),
-              },
             ),
-          ],
-        ),
+        ],
       ),
     );
   }

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -10,6 +11,7 @@ import 'package:socbay/application.dart';
 import 'package:socbay/blocs/staff/wallet/ktv_wallet_bloc.dart';
 import 'package:socbay/blocs/staff/wallet/ktv_wallet_event.dart';
 import 'package:socbay/blocs/staff/wallet/ktv_wallet_state.dart';
+import 'package:socbay/data/event_bus/event_bus_event.dart';
 import 'package:socbay/data/model/wallet_model.dart';
 import 'package:socbay/utils/color_util.dart';
 import 'package:socbay/utils/image_util.dart';
@@ -26,12 +28,26 @@ class KtvWalletScreen extends StatefulWidget {
 class _KtvWalletScreenState extends State<KtvWalletScreen> {
   late KtvWalletBloc _bloc;
   final ImagePicker _imagePicker = ImagePicker();
+  StreamSubscription? _walletReloadSub;
 
   @override
   void initState() {
     super.initState();
     _bloc = BlocProvider.of<KtvWalletBloc>(context);
     _bloc.add(KtvWalletStartedEvent());
+    _walletReloadSub = App.instance.eventBus
+        .on<EventBusReloadKtvWalletEvent>()
+        .listen((_) {
+          if (mounted) {
+            _bloc.add(KtvWalletRefreshEvent());
+          }
+        });
+  }
+
+  @override
+  void dispose() {
+    _walletReloadSub?.cancel();
+    super.dispose();
   }
 
   @override

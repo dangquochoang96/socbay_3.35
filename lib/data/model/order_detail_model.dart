@@ -302,8 +302,10 @@ class OrderDetailModel {
 
   static String? getProductId(List<dynamic>? tvNextInsteadDate) {
     try {
-      if (tvNextInsteadDate?[0]["order_detail"] != null) {
-        return tvNextInsteadDate?[0]["order_detail"]["product_id"];
+      if (tvNextInsteadDate != null &&
+          tvNextInsteadDate.isNotEmpty &&
+          tvNextInsteadDate[0]["order_detail"] != null) {
+        return tvNextInsteadDate[0]["order_detail"]["product_id"]?.toString();
       }
       return "";
     } catch (ex) {
