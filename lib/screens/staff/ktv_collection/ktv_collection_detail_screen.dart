@@ -1486,7 +1486,7 @@ class _KtvCollectionConfirmBottomSheetState
                   const SizedBox(height: 10),
                   _buildMethodOption(
                     value: 1,
-                    title: 'Khách ck vào tài khoản công ty',
+                    title: 'Chuyển vào tài khoản công ty',
                     icon: Icons.account_balance_outlined,
                     note:
                         'Phiếu sẽ chuyển sang Chờ kế toán duyệt. Yêu cầu tải ảnh chứng minh chuyển khoản',
