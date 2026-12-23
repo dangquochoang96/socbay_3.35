@@ -472,7 +472,11 @@ class _EditRentServiceScreenState extends State<EditRentServiceScreen> {
           isEmpty: _currentSelectedValue == null,
           child: DropdownButtonHideUnderline(
             child: DropdownButton<String>(
-              value: _currentSelectedValue,
+              value: _bloc.services.any(
+                (sv) => sv.id.toString() == _currentSelectedValue,
+              )
+                  ? _currentSelectedValue
+                  : null,
               isDense: true,
               onChanged: (String? newValue) {
                 setState(() {

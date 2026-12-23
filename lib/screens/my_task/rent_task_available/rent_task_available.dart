@@ -13,6 +13,7 @@ import 'package:socbay/data/model/user_model.dart';
 import 'package:socbay/routes.dart';
 import 'package:socbay/screens/staff/technique/technique_screen.dart';
 import 'package:socbay/utils/color_util.dart';
+import 'package:socbay/widgets/task_ktv_collection_widgets.dart';
 import 'package:socbay/utils/context_extension.dart';
 import 'package:socbay/utils/scroll_util.dart';
 import 'package:socbay/widgets/indicator_loadmore.dart';
@@ -379,6 +380,12 @@ class _RentTaskAvailableTabState extends State<RentTaskAvailableTabSale> {
                     Icons.notifications_none,
                     'Thông báo:',
                     taskModel.noti!,
+                  ),
+                ],
+                if (taskModel.ktvCollections?.hasPending == true) ...[
+                  const SizedBox(height: 10),
+                  TaskKtvCollectionBadge(
+                    collections: taskModel.ktvCollections,
                   ),
                 ],
 

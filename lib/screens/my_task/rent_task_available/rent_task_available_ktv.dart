@@ -10,6 +10,7 @@ import 'package:socbay/data/model/task_model.dart';
 import 'package:socbay/routes.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:socbay/utils/color_util.dart';
+import 'package:socbay/widgets/task_ktv_collection_widgets.dart';
 import 'package:socbay/utils/context_extension.dart';
 import 'package:socbay/utils/date_util.dart';
 import 'package:socbay/utils/scroll_util.dart';
@@ -605,6 +606,12 @@ class _RentTaskAvailableTabState extends State<RentTaskAvailableTab> {
                         ),
                       ],
                     ),
+                  ),
+                ],
+                if (taskModel.ktvCollections?.hasPending == true) ...[
+                  const SizedBox(height: 10),
+                  TaskKtvCollectionBadge(
+                    collections: taskModel.ktvCollections,
                   ),
                 ],
                 const SizedBox(height: 12),

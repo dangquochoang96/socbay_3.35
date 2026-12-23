@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -20,6 +21,7 @@ import 'package:socbay/blocs/rent-task/rent_task_screen_bloc.dart';
 import 'package:socbay/config/app_config.dart';
 import 'package:socbay/constants/maps.dart';
 import 'package:socbay/data/data_provider/api_endpoints.dart';
+import 'package:socbay/data/event_bus/event_bus_event.dart';
 import 'package:socbay/data/model/home_service_model.dart';
 import 'package:socbay/data/model/order_detail_model.dart';
 import 'package:socbay/data/model/task_model.dart';
@@ -31,6 +33,7 @@ import 'package:socbay/widgets/button_widget.dart';
 import 'package:socbay/widgets/dialog/location_disclosure_dialog.dart';
 import 'package:socbay/widgets/loading_indicator.dart';
 import 'package:socbay/widgets/my_app_bar.dart';
+import 'package:socbay/widgets/task_ktv_collection_widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:android_intent_plus/android_intent.dart';
 
@@ -48,6 +51,7 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
   String? _selectedTaskType;
   bool _isUpdatingAddress = false;
   String? _latestLiveAddress;
+  StreamSubscription? _ktvCollectionReloadSub;
 
   Future<void> _updateAddressLocation() async {
     final dynamic customerId =
@@ -203,11 +207,21 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
       _taskScreenSaleBloc = BlocProvider.of<TaskScreenSaleBloc>(context);
     }
     _bloc.add(DetailBookingStartedEvent());
+    if (widget.isRent) {
+      _ktvCollectionReloadSub = App.instance.eventBus
+          .on<EventBusReloadKtvCollectionsEvent>()
+          .listen((_) {
+            if (mounted) {
+              _bloc.add(DetailBookingStartedEvent());
+            }
+          });
+    }
     super.initState();
   }
 
   @override
   void dispose() {
+    _ktvCollectionReloadSub?.cancel();
     super.dispose();
   }
 
@@ -437,6 +451,16 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               _buildGeneralInfoCard(_bloc.taskModel),
+              if (widget.isRent &&
+                  App.instance.userApp?.isUserCustomer() == false)
+                TaskKtvCollectionDetailCard(
+                  collections: _bloc.taskModel?.ktvCollections,
+                  onReload: () {
+                    if (mounted) {
+                      _bloc.add(DetailBookingStartedEvent());
+                    }
+                  },
+                ),
               _buildProductInfoCard(_bloc.taskModel),
               if (App.instance.userApp?.isUserCustomer() == false)
                 _buildCustomerInfoCard(_bloc.taskModel),
@@ -504,8 +528,11 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
   }
 
   Widget _buildGeneralInfoCard(TaskModel? taskModel) {
+    final serviceList = widget.isRent
+        ? HomeServiceModel.rentTaskServiceList
+        : HomeServiceModel.taskServiceList;
     final String? effectiveType = _selectedTaskType ?? taskModel?.type;
-    final bool typeExists = HomeServiceModel.taskServiceList.any(
+    final bool typeExists = serviceList.any(
       (element) => element.id.toString() == effectiveType,
     );
     final String? dropdownValue = typeExists ? effectiveType : null;
@@ -563,7 +590,7 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
                             _selectedTaskType = newValue;
                           });
                         },
-                        items: HomeServiceModel.taskServiceList.map((
+                        items: serviceList.map((
                           HomeServiceModel sv,
                         ) {
                           return DropdownMenuItem<String>(

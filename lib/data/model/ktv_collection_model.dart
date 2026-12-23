@@ -324,7 +324,7 @@ class KtvCollectionDetail {
 
   String get collectionMethodLabel {
     if (ktvCollectionMethod == 0) return 'Tiền mặt';
-    if (ktvCollectionMethod == 1) return 'Khách đã chuyển khoản';
+    if (ktvCollectionMethod == 1) return 'Khách ck vào tài khoản công ty';
     return '';
   }
 
@@ -335,8 +335,9 @@ class KtvCollectionDetail {
         ? rawItems
               .whereType<Map>()
               .map(
-                (e) =>
-                    KtvCollectionLineItem.fromJson(Map<String, dynamic>.from(e)),
+                (e) => KtvCollectionLineItem.fromJson(
+                  Map<String, dynamic>.from(e),
+                ),
               )
               .toList()
         : const <KtvCollectionLineItem>[];

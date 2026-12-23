@@ -41,10 +41,9 @@ class _KtvCollectionDetailScreenState extends State<KtvCollectionDetailScreen> {
 
   void _popWithResult() {
     if (_hasConfirmed) {
-      Navigator.of(context).pop({
-        'confirmed': true,
-        'app_status': _confirmedAppStatus,
-      });
+      Navigator.of(
+        context,
+      ).pop({'confirmed': true, 'app_status': _confirmedAppStatus});
     } else {
       Navigator.of(context).pop();
     }
@@ -532,9 +531,7 @@ class _KtvCollectionDetailScreenState extends State<KtvCollectionDetailScreen> {
       style: ElevatedButton.styleFrom(
         backgroundColor: const Color(0xFF1D4ED8),
         padding: const EdgeInsets.symmetric(vertical: 14),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         elevation: 0,
       ),
     );
@@ -638,10 +635,8 @@ class _KtvCollectionDetailScreenState extends State<KtvCollectionDetailScreen> {
         shrinkWrap: true,
         physics: const NeverScrollableScrollPhysics(),
         itemCount: items.length,
-        separatorBuilder: (_, _) => Divider(
-          color: Colors.grey.shade200,
-          height: 18,
-        ),
+        separatorBuilder: (_, _) =>
+            Divider(color: Colors.grey.shade200, height: 18),
         itemBuilder: (context, index) {
           final item = items[index];
           final periodStart = _formatDateOnly(item.periodStart);
@@ -862,7 +857,8 @@ class _KtvCollectionDetailScreenState extends State<KtvCollectionDetailScreen> {
                 child: FullScreenWidget(
                   disposeLevel: DisposeLevel.Medium,
                   child: Hero(
-                    tag: 'collection_proof_${_bloc.billType}_${_bloc.billId}_$index',
+                    tag:
+                        'collection_proof_${_bloc.billType}_${_bloc.billId}_$index',
                     child: ImageUtil.loadNetWorkImage(
                       url: imgUrl,
                       width: 92,
@@ -920,10 +916,7 @@ class _KtvCollectionDetailScreenState extends State<KtvCollectionDetailScreen> {
       children: [
         Text(
           label,
-          style: const TextStyle(
-            fontSize: 13,
-            color: ColorUtil.graniteGray,
-          ),
+          style: const TextStyle(fontSize: 13, color: ColorUtil.graniteGray),
         ),
         Text(
           value,
@@ -1346,7 +1339,10 @@ class _KtvCollectionConfirmBottomSheetState
       } else {
         final pickedList = await _imagePicker.pickMultiImage(imageQuality: 85);
         if (pickedList.isEmpty) return;
-        final limited = pickedList.take(remaining).map((e) => File(e.path)).toList();
+        final limited = pickedList
+            .take(remaining)
+            .map((e) => File(e.path))
+            .toList();
         await _addValidatedFiles(limited);
         if (pickedList.length > remaining && mounted) {
           setState(() {
@@ -1490,10 +1486,10 @@ class _KtvCollectionConfirmBottomSheetState
                   const SizedBox(height: 10),
                   _buildMethodOption(
                     value: 1,
-                    title: 'Khách đã chuyển khoản',
+                    title: 'Khách ck vào tài khoản công ty',
                     icon: Icons.account_balance_outlined,
                     note:
-                        'Phiếu sẽ chuyển sang Chờ kế toán duyệt, không cộng vào Ví KTV.',
+                        'Phiếu sẽ chuyển sang Chờ kế toán duyệt. Yêu cầu tải ảnh chứng minh chuyển khoản',
                     enabled: !isSubmitting,
                   ),
                   const SizedBox(height: 18),
@@ -1531,7 +1527,8 @@ class _KtvCollectionConfirmBottomSheetState
                           decoration: BoxDecoration(
                             color: Colors.grey.shade50,
                             border: Border.all(
-                              color: _selectedImages.isEmpty &&
+                              color:
+                                  _selectedImages.isEmpty &&
                                       _validationError != null
                                   ? ColorUtil.red
                                   : Colors.grey.shade300,
@@ -1695,8 +1692,8 @@ class _KtvCollectionConfirmBottomSheetState
                     onPressed: isSubmitting ? null : _submit,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: ColorUtil.bangladeshGreen,
-                      disabledBackgroundColor:
-                          ColorUtil.bangladeshGreen.withValues(alpha: 0.6),
+                      disabledBackgroundColor: ColorUtil.bangladeshGreen
+                          .withValues(alpha: 0.6),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(12),
@@ -1766,9 +1763,7 @@ class _KtvCollectionConfirmBottomSheetState
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(
-              isSelected
-                  ? Icons.radio_button_checked
-                  : Icons.radio_button_off,
+              isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
               color: isSelected
                   ? ColorUtil.bangladeshGreen
                   : ColorUtil.graniteGray,

@@ -78,7 +78,7 @@ class EditRentServiceBloc extends Bloc<EditServiceEvent, EditServiceState> {
     isLoading = true;
     emit(EditServiceInitialState());
     services.clear();
-    services = HomeServiceModel.taskServiceList;
+    services = List<HomeServiceModel>.from(HomeServiceModel.rentTaskServiceList);
     isLoading = false;
     emit(EditServiceInitialState());
   }

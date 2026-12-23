@@ -1,71 +1,163 @@
 import 'dart:async';
-import 'dart:convert';
-import 'dart:io';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:socbay/config/app_config.dart';
-import 'package:socbay/data/data_provider/api_endpoints.dart';
+import 'package:socbay/data/model/receipt_model.dart';
 import 'package:socbay/data/repository/auth/api_repository.dart';
+import 'package:socbay/data/repository/order_payment_receipt_repository.dart';
 import 'package:socbay/utils/logger_util.dart';
-import 'package:socbay/utils/auth_http.dart' as http;
+
 import 'customer_order_payment_event.dart';
 import 'customer_order_payment_state.dart';
 
 class CustomerOrderPaymentBloc
     extends Bloc<CustomerOrderPaymentEvent, CustomerOrderPaymentState> {
   final ApiRepository apiRepository;
+  final OrderPaymentReceiptRepository receiptRepository;
 
-  Map<String, dynamic> statistics = {
-    "total_orders": 0,
-    "total_orders_price": 0,
-    "total_paid_amount": 0,
-    "total_debt": 0
-  };
-  List<dynamic> allOrders = [];
-  int currentPage = 1;
-  int lastPage = 1;
-  int filterStatus = -1; // -1: All, 1: Paid, 0: Unpaid
+  int? customerId;
+  ReceiptSummary summary = const ReceiptSummary();
+  List<ReceiptItem> items = [];
+  ReceiptPaginationMeta meta = const ReceiptPaginationMeta();
+  String status = 'all';
+  String billType = 'all';
+  String search = '';
+  String? startDate;
+  String? endDate;
   bool isLoading = false;
 
-  CustomerOrderPaymentBloc({required this.apiRepository})
-    : super(CustomerOrderPaymentInitial()) {
+  CustomerOrderPaymentBloc({
+    required this.apiRepository,
+    this.receiptRepository = const OrderPaymentReceiptRepository(),
+    this.customerId,
+  }) : super(CustomerOrderPaymentInitial()) {
     on<CustomerOrderPaymentStartEvent>(_onStart);
     on<CustomerOrderPaymentLoadMoreEvent>(_onLoadMore);
-    on<CustomerOrderPaymentFilterChangedEvent>(_onFilterChanged);
+    on<CustomerOrderPaymentStatusChangedEvent>(_onStatusChanged);
+    on<CustomerOrderPaymentBillTypeChangedEvent>(_onBillTypeChanged);
+    on<CustomerOrderPaymentSearchChangedEvent>(_onSearchChanged);
+    on<CustomerOrderPaymentDateRangeChangedEvent>(_onDateRangeChanged);
+    on<CustomerOrderPaymentClearFiltersEvent>(_onClearFilters);
   }
 
   Future<void> _onStart(
     CustomerOrderPaymentStartEvent event,
     Emitter<CustomerOrderPaymentState> emit,
   ) async {
-    if (!event.isRefresh) {
-      emit(CustomerOrderPaymentLoading());
+    if (event.customerId != null) {
+      customerId = event.customerId;
     }
-    currentPage = 1;
-    allOrders.clear();
+    await _reloadFirstPage(emit, showFullLoading: !event.isRefresh);
+  }
+
+  Future<void> _onStatusChanged(
+    CustomerOrderPaymentStatusChangedEvent event,
+    Emitter<CustomerOrderPaymentState> emit,
+  ) async {
+    if (status == event.status) return;
+    status = event.status;
+    await _reloadFirstPage(emit, showFullLoading: false);
+  }
+
+  Future<void> _onBillTypeChanged(
+    CustomerOrderPaymentBillTypeChangedEvent event,
+    Emitter<CustomerOrderPaymentState> emit,
+  ) async {
+    if (billType == event.billType) return;
+    billType = event.billType;
+    await _reloadFirstPage(emit, showFullLoading: false);
+  }
+
+  Future<void> _onSearchChanged(
+    CustomerOrderPaymentSearchChangedEvent event,
+    Emitter<CustomerOrderPaymentState> emit,
+  ) async {
+    final normalized = event.search.trim();
+    if (search == normalized) return;
+    search = normalized;
+    await _reloadFirstPage(emit, showFullLoading: false);
+  }
+
+  Future<void> _onDateRangeChanged(
+    CustomerOrderPaymentDateRangeChangedEvent event,
+    Emitter<CustomerOrderPaymentState> emit,
+  ) async {
+    startDate = event.startDate;
+    endDate = event.endDate;
+    await _reloadFirstPage(emit, showFullLoading: false);
+  }
+
+  Future<void> _onClearFilters(
+    CustomerOrderPaymentClearFiltersEvent event,
+    Emitter<CustomerOrderPaymentState> emit,
+  ) async {
+    status = 'all';
+    billType = 'all';
+    search = '';
+    startDate = null;
+    endDate = null;
+    await _reloadFirstPage(emit, showFullLoading: false);
+  }
+
+  bool get _isDepositFilter => billType == 'deposit';
+
+  String get _apiBillType => _isDepositFilter ? 'all' : billType;
+
+  String get _apiSearch =>
+      _isDepositFilter && search.trim().isEmpty ? 'COC' : search;
+
+  List<ReceiptItem> _applyLocalFilter(List<ReceiptItem> source) {
+    if (!_isDepositFilter) return source;
+    return source
+        .where((item) => item.code.trim().toUpperCase().startsWith('COC'))
+        .toList();
+  }
+
+  Future<void> _reloadFirstPage(
+    Emitter<CustomerOrderPaymentState> emit, {
+    required bool showFullLoading,
+  }) async {
+    if (showFullLoading || state is! CustomerOrderPaymentLoaded) {
+      emit(CustomerOrderPaymentLoading());
+    } else if (state is CustomerOrderPaymentLoaded) {
+      emit((state as CustomerOrderPaymentLoaded).copyWith(isFiltering: true));
+    }
+
     isLoading = true;
     try {
-      final success = await _fetchData();
-      if (success) {
-        emit(
-          CustomerOrderPaymentLoaded(
-            statistics: statistics,
-            orders: List.from(allOrders),
-            currentPage: currentPage,
-            lastPage: lastPage,
-            filterStatus: filterStatus,
-            hasMore: currentPage < lastPage,
-          ),
-        );
-      } else {
-        emit(
-          CustomerOrderPaymentError(
-            "Không thể tải danh sách đơn hàng thanh toán",
-          ),
-        );
-      }
+      final response = await receiptRepository.fetchReceipts(
+        customerId: customerId,
+        status: status,
+        billType: _apiBillType,
+        search: _apiSearch,
+        startDate: startDate,
+        endDate: endDate,
+        page: 1,
+      );
+      summary = response.summary;
+      items = _applyLocalFilter(response.items);
+      meta = response.meta;
+
+      emit(
+        CustomerOrderPaymentLoaded(
+          summary: summary,
+          items: List<ReceiptItem>.from(items),
+          meta: meta,
+          status: status,
+          billType: billType,
+          search: search,
+          startDate: startDate,
+          endDate: endDate,
+          isLoadingMore: false,
+          isFiltering: false,
+        ),
+      );
     } catch (e) {
       LoggerUtil.error(e.toString());
-      emit(CustomerOrderPaymentError(e.toString()));
+      emit(
+        CustomerOrderPaymentError(
+          e.toString().replaceFirst('Exception: ', ''),
+        ),
+      );
     } finally {
       isLoading = false;
     }
@@ -75,66 +167,51 @@ class CustomerOrderPaymentBloc
     CustomerOrderPaymentLoadMoreEvent event,
     Emitter<CustomerOrderPaymentState> emit,
   ) async {
-    if (isLoading || currentPage >= lastPage) return;
+    if (isLoading || !meta.hasMore) return;
+
     isLoading = true;
-    currentPage++;
+    if (state is CustomerOrderPaymentLoaded) {
+      emit((state as CustomerOrderPaymentLoaded).copyWith(isLoadingMore: true));
+    }
+
     try {
-      final success = await _fetchData();
-      if (success) {
-        emit(
-          CustomerOrderPaymentLoaded(
-            statistics: statistics,
-            orders: List.from(allOrders),
-            currentPage: currentPage,
-            lastPage: lastPage,
-            filterStatus: filterStatus,
-            hasMore: currentPage < lastPage,
-          ),
-        );
-      }
+      final nextPage = meta.currentPage + 1;
+      final response = await receiptRepository.fetchReceipts(
+        customerId: customerId,
+        status: status,
+        billType: _apiBillType,
+        search: _apiSearch,
+        startDate: startDate,
+        endDate: endDate,
+        page: nextPage,
+      );
+      summary = response.summary;
+      items.addAll(_applyLocalFilter(response.items));
+      meta = response.meta;
+
+      emit(
+        CustomerOrderPaymentLoaded(
+          summary: summary,
+          items: List<ReceiptItem>.from(items),
+          meta: meta,
+          status: status,
+          billType: billType,
+          search: search,
+          startDate: startDate,
+          endDate: endDate,
+          isLoadingMore: false,
+          isFiltering: false,
+        ),
+      );
     } catch (e) {
       LoggerUtil.error(e.toString());
+      if (state is CustomerOrderPaymentLoaded) {
+        emit(
+          (state as CustomerOrderPaymentLoaded).copyWith(isLoadingMore: false),
+        );
+      }
     } finally {
       isLoading = false;
     }
-  }
-
-  Future<void> _onFilterChanged(
-    CustomerOrderPaymentFilterChangedEvent event,
-    Emitter<CustomerOrderPaymentState> emit,
-  ) async {
-    filterStatus = event.filterStatus;
-    if (state is CustomerOrderPaymentLoaded) {
-      emit(
-        (state as CustomerOrderPaymentLoaded).copyWith(
-          filterStatus: filterStatus,
-        ),
-      );
-    }
-  }
-
-  Future<bool> _fetchData() async {
-    final url = AppConfig.instance.apiUri(ApiEndpoints.listOrderPayments, {
-      'page': currentPage.toString(),
-    });
-    final response = await http.get(url);
-    if (response.statusCode == HttpStatus.ok) {
-      final body = json.decode(response.body);
-      if (body['code'] == 200 && body['data'] != null) {
-        final data = body['data'];
-        if (data['statistics'] != null) {
-          statistics = Map<String, dynamic>.from(data['statistics']);
-        }
-        if (data['orders'] != null) {
-          final ordersData = data['orders'];
-          lastPage = ordersData['last_page'] ?? 1;
-          currentPage = ordersData['current_page'] ?? 1;
-          final List<dynamic> list = ordersData['data'] ?? [];
-          allOrders.addAll(list);
-        }
-        return true;
-      }
-    }
-    return false;
   }
 }

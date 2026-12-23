@@ -33,6 +33,7 @@ class TaskModel {
   final String? taskType;
   final String? taskTypeText;
   final bool? isRent;
+  final TaskKtvCollections? ktvCollections;
 
   TaskModel({
     this.id,
@@ -64,6 +65,7 @@ class TaskModel {
     this.taskType,
     this.taskTypeText,
     this.isRent,
+    this.ktvCollections,
   });
 
   factory TaskModel.fromJson(Map<String, dynamic> json) => TaskModel(
@@ -95,6 +97,11 @@ class TaskModel {
         json["is_rent"] == 1 ||
         json["is_rent"] == '1' ||
         json["is_rent"] == 'true',
+    ktvCollections: json["ktv_collections"] is Map
+        ? TaskKtvCollections.fromJson(
+            Map<String, dynamic>.from(json["ktv_collections"] as Map),
+          )
+        : null,
     productInfo: json["product_info"] != null
         ? ProductModel.fromJson(json["product_info"])
         : null,
@@ -181,5 +188,140 @@ class TaskModel {
     required Null Function() orElse,
   }) {
     return null;
+  }
+}
+
+double _parseTaskDouble(dynamic value, {double fallback = 0.0}) {
+  if (value == null) return fallback;
+  if (value is num) return value.toDouble();
+  return double.tryParse(value.toString().trim()) ?? fallback;
+}
+
+int _parseTaskInt(dynamic value, {int fallback = 0}) {
+  if (value == null) return fallback;
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return int.tryParse(value.toString().trim()) ?? fallback;
+}
+
+int? _parseTaskNullableInt(dynamic value) {
+  if (value == null) return null;
+  if (value is int) return value;
+  if (value is num) return value.toInt();
+  return int.tryParse(value.toString().trim());
+}
+
+bool _parseTaskBool(dynamic value) {
+  if (value is bool) return value;
+  if (value is num) return value != 0;
+  final s = value?.toString().trim().toLowerCase();
+  return s == 'true' || s == '1';
+}
+
+class TaskKtvCollections {
+  final int pendingCount;
+  final double pendingAmount;
+  final int waitingApproveCount;
+  final List<TaskKtvCollectionItem> items;
+
+  const TaskKtvCollections({
+    this.pendingCount = 0,
+    this.pendingAmount = 0,
+    this.waitingApproveCount = 0,
+    this.items = const [],
+  });
+
+  bool get hasPending => pendingCount > 0;
+  bool get hasWaitingApprove => waitingApproveCount > 0;
+  bool get hasAny => hasPending || hasWaitingApprove || items.isNotEmpty;
+
+  List<TaskKtvCollectionItem> get pendingItems =>
+      items.where((e) => e.appStatus == 'pending_collect').toList();
+
+  factory TaskKtvCollections.fromJson(Map<String, dynamic> json) {
+    final rawItems = json['items'];
+    final parsedItems = rawItems is List
+        ? rawItems
+            .whereType<Map>()
+            .map(
+              (e) => TaskKtvCollectionItem.fromJson(
+                Map<String, dynamic>.from(e),
+              ),
+            )
+            .toList()
+        : <TaskKtvCollectionItem>[];
+
+    return TaskKtvCollections(
+      pendingCount: _parseTaskInt(json['pending_count']),
+      pendingAmount: _parseTaskDouble(json['pending_amount']),
+      waitingApproveCount: _parseTaskInt(json['waiting_approve_count']),
+      items: parsedItems,
+    );
+  }
+}
+
+class TaskKtvCollectionItem {
+  final String billType;
+  final int id;
+  final String code;
+  final String? title;
+  final int? orderId;
+  final bool isSameOrder;
+  final double amount;
+  final double paidAmount;
+  final double remainingAmount;
+  final int paymentCount;
+  final String appStatus;
+  final String statusLabel;
+  final int? billingCycle;
+  final String? periodStart;
+  final String? periodEnd;
+
+  const TaskKtvCollectionItem({
+    required this.billType,
+    required this.id,
+    required this.code,
+    this.title,
+    this.orderId,
+    this.isSameOrder = false,
+    this.amount = 0,
+    this.paidAmount = 0,
+    this.remainingAmount = 0,
+    this.paymentCount = 1,
+    this.appStatus = 'pending_collect',
+    this.statusLabel = '',
+    this.billingCycle,
+    this.periodStart,
+    this.periodEnd,
+  });
+
+  bool get isBatch => billType == 'batch';
+  bool get isPending => appStatus == 'pending_collect';
+  double get displayAmount => remainingAmount > 0 ? remainingAmount : amount;
+
+  factory TaskKtvCollectionItem.fromJson(Map<String, dynamic> json) {
+    return TaskKtvCollectionItem(
+      billType: json['bill_type']?.toString().trim().isNotEmpty == true
+          ? json['bill_type'].toString().trim()
+          : 'payment',
+      id: _parseTaskInt(json['id']),
+      code: json['code']?.toString().trim().isNotEmpty == true
+          ? json['code'].toString().trim()
+          : '#${_parseTaskInt(json['id'])}',
+      title: json['title']?.toString().trim(),
+      orderId: _parseTaskNullableInt(json['order_id']),
+      isSameOrder: _parseTaskBool(json['is_same_order']),
+      amount: _parseTaskDouble(json['amount']),
+      paidAmount: _parseTaskDouble(json['paid_amount']),
+      remainingAmount: _parseTaskDouble(json['remaining_amount']),
+      paymentCount: _parseTaskInt(json['payment_count'], fallback: 1),
+      appStatus: json['app_status']?.toString().trim().isNotEmpty == true
+          ? json['app_status'].toString().trim()
+          : 'pending_collect',
+      statusLabel: json['status_label']?.toString().trim() ?? '',
+      billingCycle: _parseTaskNullableInt(json['billing_cycle']),
+      periodStart: json['period_start']?.toString().trim(),
+      periodEnd: json['period_end']?.toString().trim(),
+    );
   }
 }

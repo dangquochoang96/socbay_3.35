@@ -109,6 +109,7 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
             sale: taskModel?.sale,
             images: taskModel?.images,
             currentAddress: taskModel?.currentAddress,
+            ktvCollections: taskModel?.ktvCollections,
           );
         } else if (taskModel?.isLongDistance == null &&
             effectiveLongDistance != null) {
@@ -139,6 +140,7 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
             sale: taskModel?.sale,
             images: taskModel?.images,
             currentAddress: taskModel?.currentAddress,
+            ktvCollections: taskModel?.ktvCollections,
           );
         }
         subSavePoint = taskModel?.customer?.point ?? 0;

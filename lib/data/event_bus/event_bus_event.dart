@@ -9,3 +9,5 @@ class EventBusReloadOrderPaymentsEvent {}
 class EventBusReloadKtvCollectionsEvent {}
 
 class EventBusReloadKtvWalletEvent {}
+
+class EventBusReloadDebtsEvent {}

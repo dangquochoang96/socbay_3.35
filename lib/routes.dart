@@ -5,8 +5,12 @@ import 'package:socbay/blocs/staff/wallet/ktv_wallet_bloc.dart';
 import 'package:socbay/screens/wallet/ktv_wallet.dart';
 import 'package:socbay/blocs/staff/ktv_collection/ktv_collection_list_bloc.dart';
 import 'package:socbay/blocs/staff/ktv_collection/ktv_collection_detail_bloc.dart';
+import 'package:socbay/blocs/staff/debt/debt_list_bloc.dart';
+import 'package:socbay/blocs/staff/debt/debt_detail_bloc.dart';
 import 'package:socbay/screens/staff/ktv_collection/ktv_collection_list_screen.dart';
 import 'package:socbay/screens/staff/ktv_collection/ktv_collection_detail_screen.dart';
+import 'package:socbay/screens/staff/debt/debt_list_screen.dart';
+import 'package:socbay/screens/staff/debt/debt_detail_screen.dart';
 import 'package:socbay/blocs/auth/forgot_password/forgot_password_screen_bloc.dart';
 import 'package:socbay/blocs/auth/new_password/new_password_screen_bloc.dart';
 import 'package:socbay/blocs/auth/verify_otp/verify_otp_screen_bloc.dart';
@@ -52,7 +56,9 @@ import 'package:socbay/screens/auth/register_screen.dart';
 import 'package:socbay/screens/auth/verify_otp_screen.dart';
 import 'package:socbay/screens/booking/core_replacement_service_screen.dart';
 import 'package:socbay/blocs/customer_order/customer_order_payment_bloc.dart';
+import 'package:socbay/blocs/customer_order/receipt_detail_bloc.dart';
 import 'package:socbay/screens/customer_order/customer_order_list.dart';
+import 'package:socbay/screens/customer_order/receipt_detail_screen.dart';
 import 'package:socbay/screens/booking/detail_booking_screen.dart';
 import 'package:socbay/screens/commenttechnique/commenttechnique_screen.dart';
 import 'package:socbay/screens/evaluate/evaluate_screen.dart';
@@ -185,6 +191,9 @@ class Routes {
   static const String ktvCollectionListScreen = '/ktvCollectionListScreen';
   static const String ktvCollectionDetailScreen = '/ktvCollectionDetailScreen';
   static const String customerOrderListScreen = '/customerOrderListScreen';
+  static const String receiptDetailScreen = '/receiptDetailScreen';
+  static const String debtManagementListScreen = '/debtManagementListScreen';
+  static const String debtManagementDetailScreen = '/debtManagementDetailScreen';
   static const String staffQrPaymentScreen = '/staffQrPaymentScreen';
   CupertinoPageRoute routePage(RouteSettings settings) {
     return CupertinoPageRoute(
@@ -464,10 +473,80 @@ class Routes {
               child: const CoreReplacementServiceScreen(),
             );
           case customerOrderListScreen:
+            final args = settings.arguments is Map<String, dynamic>
+                ? settings.arguments as Map<String, dynamic>
+                : null;
+            final rawCustomerId = args?['customerId'] ?? args?['customer_id'];
+            final customerId = rawCustomerId is int
+                ? rawCustomerId
+                : int.tryParse(rawCustomerId?.toString() ?? '');
             return BlocProvider<CustomerOrderPaymentBloc>(
-              create: (builderContext) =>
-                  CustomerOrderPaymentBloc(apiRepository: apiRepository),
-              child: const CustomerOrderListScreen(),
+              create: (builderContext) => CustomerOrderPaymentBloc(
+                apiRepository: apiRepository,
+                customerId: customerId,
+              ),
+              child: CustomerOrderListScreen(customerId: customerId),
+            );
+          case receiptDetailScreen:
+            final args = settings.arguments is Map
+                ? Map<String, dynamic>.from(settings.arguments as Map)
+                : <String, dynamic>{};
+            final billType =
+                args['billType']?.toString() ??
+                args['bill_type']?.toString() ??
+                'payment';
+            final rawId = args['id'];
+            final id = rawId is int
+                ? rawId
+                : int.tryParse(rawId?.toString() ?? '') ?? 0;
+            final code = args['code']?.toString();
+            return BlocProvider<ReceiptDetailBloc>(
+              create: (_) => ReceiptDetailBloc(),
+              child: ReceiptDetailScreen(
+                billType: billType,
+                id: id,
+                code: code,
+              ),
+            );
+          case debtManagementListScreen:
+            final args = settings.arguments is Map
+                ? Map<String, dynamic>.from(settings.arguments as Map)
+                : const <String, dynamic>{};
+            int? parseOptionalInt(dynamic v) =>
+                v is int ? v : int.tryParse(v?.toString() ?? '');
+            return BlocProvider<DebtListBloc>(
+              create: (_) => DebtListBloc(
+                saleId: parseOptionalInt(args['saleId'] ?? args['sale_id']),
+                customerId: parseOptionalInt(
+                  args['customerId'] ?? args['customer_id'],
+                ),
+                orderId: parseOptionalInt(args['orderId'] ?? args['order_id']),
+                collectorKtvId: parseOptionalInt(
+                  args['collectorKtvId'] ?? args['collector_ktv_id'],
+                ),
+              ),
+              child: const DebtListScreen(),
+            );
+          case debtManagementDetailScreen:
+            final args = settings.arguments is Map
+                ? Map<String, dynamic>.from(settings.arguments as Map)
+                : const <String, dynamic>{};
+            final billType =
+                args['billType']?.toString() ??
+                args['bill_type']?.toString() ??
+                'payment';
+            final rawId = args['id'];
+            final id = rawId is int
+                ? rawId
+                : int.tryParse(rawId?.toString() ?? '') ?? 0;
+            final code = args['code']?.toString();
+            return BlocProvider<DebtDetailBloc>(
+              create: (_) => DebtDetailBloc(),
+              child: DebtDetailScreen(
+                billType: billType,
+                id: id,
+                code: code,
+              ),
             );
           case staffCommentTechniqueList:
             return BlocProvider<CommentTechniqueBloc>(

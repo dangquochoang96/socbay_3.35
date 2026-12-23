@@ -130,6 +130,11 @@ class HomeServiceModel {
       des: 'Timeline công việc kỹ thuật',
       name: 'Timeline công việc',
     ),
+    HomeServiceModel(
+      image: Images.wallet,
+      des: 'Quản lý công nợ khách hàng',
+      name: 'Quản lý công nợ',
+    ),
   ];
   static List<HomeServiceModel> taskServiceList = [
     HomeServiceModel(
@@ -203,6 +208,56 @@ class HomeServiceModel {
       image: Images.iconAdvise,
       des: 'Lắp máy và Thay thế',
       name: 'Lắp máy và Thay thế',
+    ),
+  ];
+  static List<HomeServiceModel> rentTaskServiceList = [
+    HomeServiceModel(
+      id: 4,
+      image: Images.iconAdvise,
+      des: 'Lắp máy',
+      name: 'Lắp máy',
+    ),
+    HomeServiceModel(
+      id: 1,
+      image: Images.iconAdvise,
+      des: 'VS Bảo dưỡng',
+      name: 'VS Bảo dưỡng',
+    ),
+    HomeServiceModel(
+      id: 2,
+      image: Images.iconAdvise,
+      des: 'Thay lõi + VS',
+      name: 'Thay lõi + VS',
+    ),
+    HomeServiceModel(
+      id: 3,
+      image: Images.iconAdvise,
+      des: 'Sửa máy + VS',
+      name: 'Sửa máy + VS',
+    ),
+    HomeServiceModel(
+      id: 5,
+      image: Images.iconAdvise,
+      des: 'Chuyển máy',
+      name: 'Chuyển máy',
+    ),
+    HomeServiceModel(
+      id: 6,
+      image: Images.iconAdvise,
+      des: 'Khác',
+      name: 'Khác',
+    ),
+    HomeServiceModel(
+      id: 7,
+      image: Images.iconAdvise,
+      des: 'Hỗ trợ online',
+      name: 'Hỗ trợ online',
+    ),
+    HomeServiceModel(
+      id: 8,
+      image: Images.iconAdvise,
+      des: 'Giao hàng',
+      name: 'Giao hàng',
     ),
   ];
   static List<HomeServiceModel> getServiceList() {

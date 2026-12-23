@@ -24,6 +24,7 @@ import 'package:socbay/widgets/button_widget.dart';
 import 'package:socbay/widgets/dialog/custom_alert_dialog.dart';
 import 'package:socbay/widgets/loading_indicator.dart';
 import 'package:socbay/widgets/my_app_bar.dart';
+import 'package:socbay/widgets/task_ktv_collection_widgets.dart';
 import 'package:socbay/utils/context_extension.dart';
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:socbay/application.dart';
@@ -60,9 +61,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
   bool _showRentalDetails = false;
   bool _isMachineCoresExpanded = true;
   final Map<int, int> _editedCoreReplacementMonths = {};
-  DateTime _selectedEndDate = DateTime.now().add(
-    const Duration(days: 60 * 30),
-  );
+  DateTime _selectedEndDate = DateTime.now().add(const Duration(days: 60 * 30));
 
   final TextEditingController _rentalDurationController = TextEditingController(
     text: '60',
@@ -87,6 +86,23 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
   final List<String> _listPath = [];
   late final ImagePicker _picker;
   bool _isLoading = false;
+
+  bool get _hasPreassignedRentProduct {
+    if (!widget.isRent ||
+        _isNewInstallTask ||
+        _bloc.orderDetail?.subType == '1') {
+      return false;
+    }
+    final int taskProductId =
+        int.tryParse(_bloc.taskModel?.productId ?? '') ??
+        _bloc.taskModel?.productInfo?.id ??
+        0;
+    final bool hasTaskProductName = (_bloc.taskModel?.productInfo?.name ?? '')
+        .trim()
+        .isNotEmpty;
+    return taskProductId > 0 || hasTaskProductName;
+  }
+
   @override
   void initState() {
     _bloc = BlocProvider.of<StaffNewOrderBloc>(context);
@@ -132,7 +148,9 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       );
     }
     _hadReplacementCores = _hasReplacementCores;
-    if (_hadReplacementCores && !_isNewInstallTask && !_isCoreConfigTask) {
+    if (_hadReplacementCores &&
+        !_isNewInstallTask &&
+        !_isExistingMachineServiceTask) {
       _populateDefaultMaintainSchedule(dateDefault);
     }
     _ensureRentVsbdRow();
@@ -253,6 +271,16 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     return type == 1 || type == 2 || type == 3;
   }
 
+  bool get _isExistingMachineServiceTask {
+    final type = _currentTaskType;
+    return type == 1 ||
+        type == 2 ||
+        type == 3 ||
+        type == 5 ||
+        type == 6 ||
+        type == 7;
+  }
+
   int _getNextAvailableCoreNumber() {
     final Set<int> usedCores = {};
     for (final row in lstKeyValueCores) {
@@ -356,7 +384,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
         lstKeyValueMaintainCores.clear();
       } else if (lstKeyValueMaintainCores.isEmpty &&
           !_isNewMachineMaintainMode &&
-          !_isCoreConfigTask) {
+          !_isExistingMachineServiceTask) {
         _populateDefaultMaintainSchedule();
       }
     }
@@ -957,7 +985,11 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       setState(() {
         _isLoading = false;
       });
-      if ((_bloc.paymentType == 2 || _bloc.paymentType == 3) &&
+      if (widget.isRent &&
+          _bloc.taskModel?.ktvCollections?.hasPending == true) {
+        _handlePostCompleteKtvCollection();
+      } else if (!widget.isRent &&
+          (_bloc.paymentType == 2 || _bloc.paymentType == 3) &&
           state.orderPayment?.qrUrl != null &&
           state.orderPayment!.qrUrl!.isNotEmpty) {
         Navigator.pushReplacementNamed(
@@ -1018,6 +1050,30 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     );
   }
 
+  Future<void> _handlePostCompleteKtvCollection() async {
+    final collections = _bloc.taskModel?.ktvCollections;
+    if (collections == null || !collections.hasPending) {
+      _goToOrderManager();
+      return;
+    }
+    final shouldCollect = await showPostCompleteKtvCollectionPrompt(
+      context,
+      customerName: _bloc.taskModel?.customer?.username ?? '',
+      collections: collections,
+    );
+    if (!mounted) return;
+    if (shouldCollect) {
+      await openTaskKtvCollectionFlow(
+        context,
+        collections,
+        onlyPending: true,
+      );
+    }
+    if (mounted) {
+      _goToOrderManager();
+    }
+  }
+
   Widget _builder(BuildContext context, StaffNewOrderState state) {
     return Listener(
       onPointerDown: (PointerDownEvent event) =>
@@ -1032,6 +1088,10 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
               addRepaintBoundaries: false,
               padding: const EdgeInsets.only(bottom: 16.0, top: 4.0),
               children: [
+                if (widget.isRent)
+                  TaskKtvCollectionReminderBanner(
+                    collections: _bloc.taskModel?.ktvCollections,
+                  ),
                 _buildCard(
                   children: [
                     _buildSectionTitle(
@@ -1143,10 +1203,23 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
 
                     // Khách cũ (có lịch sử máy): Lắp máy, Lắp lọc tổng (thợ chính), Lắp máy đơn sàn, Lắp máy và thay thế ẩn chọn sp cũ; các loại công việc khác ẩn chọn sp mới
                     // Khách mới (không có lịch sử máy): ẩn chọn sp cũ, chỉ hiện chọn sp mới
-                    final bool showOldProductField =
-                        hasHistoryMachine && !isNewInstallTask;
-                    final bool showNewProductField =
-                        !hasHistoryMachine || isNewInstallTask;
+                    final bool hasLockedOldProduct =
+                        _hasPreassignedRentProduct &&
+                        _currentSelectedProductValue != 0;
+                    final bool hasLockedNewProduct =
+                        _hasPreassignedRentProduct &&
+                        _currentSelectedProductValue == 0 &&
+                        currentSelectedProductAllValue.text.trim().isNotEmpty;
+                    final bool showOldProductField = hasLockedOldProduct
+                        ? true
+                        : (hasLockedNewProduct
+                              ? false
+                              : (hasHistoryMachine && !isNewInstallTask));
+                    final bool showNewProductField = hasLockedNewProduct
+                        ? true
+                        : (hasLockedOldProduct
+                              ? false
+                              : (!hasHistoryMachine || isNewInstallTask));
 
                     if (!showOldProductField && !showNewProductField) {
                       return const SizedBox.shrink();
@@ -1181,81 +1254,12 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         'Chi tiết thuê',
                         Icons.calendar_month_outlined,
                       ),
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: _buildInputRow(
-                              'Thời gian thuê (Tháng)',
-                              _buildTextFieldWrapper(
-                                TextField(
-                                  controller: _rentalDurationController,
-                                  focusNode: _rentalDurationFocusNode,
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  decoration: const InputDecoration(
-                                    border: InputBorder.none,
-                                    isDense: true,
-                                    contentPadding: EdgeInsets.symmetric(
-                                      vertical: 10,
-                                    ),
-                                    hintText: 'Tối thiểu 3 tháng...',
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: _buildInputRow(
-                              'Tiền cọc',
-                              _buildTextFieldWrapper(
-                                TextField(
-                                  controller: _depositController,
-                                  keyboardType: TextInputType.number,
-                                  inputFormatters: [
-                                    FilteringTextInputFormatter.digitsOnly,
-                                  ],
-                                  decoration: const InputDecoration(
-                                    border: InputBorder.none,
-                                    isDense: true,
-                                    contentPadding: EdgeInsets.symmetric(
-                                      vertical: 10,
-                                    ),
-                                    hintText: 'Tiền cọc...',
-                                  ),
-                                  onChanged: (text) {
-                                    if (text.isNotEmpty) {
-                                      String formattedText = text
-                                          .replaceAll('.', '')
-                                          .replaceAll('đ', '')
-                                          .nonBreaking
-                                          .trim()
-                                          .toVND();
-                                      _depositController.value =
-                                          TextEditingValue(
-                                            text: formattedText,
-                                            selection: TextSelection.collapsed(
-                                              offset: formattedText.length > 2
-                                                  ? formattedText.length - 2
-                                                  : formattedText.length,
-                                            ),
-                                          );
-                                    }
-                                  },
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                       _buildInputRow(
-                        'Số tiền trả mỗi tháng',
+                        'Thời gian thuê (Tháng)',
                         _buildTextFieldWrapper(
                           TextField(
-                            controller: _monthlyPaymentController,
+                            controller: _rentalDurationController,
+                            focusNode: _rentalDurationFocusNode,
                             keyboardType: TextInputType.number,
                             inputFormatters: [
                               FilteringTextInputFormatter.digitsOnly,
@@ -1266,27 +1270,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                               contentPadding: EdgeInsets.symmetric(
                                 vertical: 10,
                               ),
-                              hintText: 'Nhập số tiền trả mỗi tháng (VNĐ)...',
+                              hintText: 'Tối thiểu 3 tháng...',
                             ),
-                            onChanged: (text) {
-                              if (text.isNotEmpty) {
-                                String formattedText = text
-                                    .replaceAll('.', '')
-                                    .replaceAll('đ', '')
-                                    .nonBreaking
-                                    .trim()
-                                    .toVND();
-                                _monthlyPaymentController.value =
-                                    TextEditingValue(
-                                      text: formattedText,
-                                      selection: TextSelection.collapsed(
-                                        offset: formattedText.length > 2
-                                            ? formattedText.length - 2
-                                            : formattedText.length,
-                                      ),
-                                    );
-                              }
-                            },
                           ),
                         ),
                         bottomPadding: 0,
@@ -1316,483 +1301,536 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                   ],
                 ),
                 _buildSelectedMachineCoresSection(),
-                if (!_isCoreConfigTask || _isNewMachineMaintainMode)
+                if (!_isExistingMachineServiceTask || _isNewMachineMaintainMode)
                   _itemFilterCoreMaintainTable(),
-                _buildCard(
-                  padding: EdgeInsets.zero,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                      decoration: const BoxDecoration(
-                        color: ColorUtil.bangladeshGreen,
-                        borderRadius: BorderRadius.only(
-                          topLeft: Radius.circular(16),
-                          topRight: Radius.circular(16),
+                if (!widget.isRent)
+                  _buildCard(
+                    padding: EdgeInsets.zero,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 12,
                         ),
-                      ),
-                      child: const Row(
-                        children: [
-                          Text(
-                            "Thanh toán",
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
+                        decoration: const BoxDecoration(
+                          color: ColorUtil.bangladeshGreen,
+                          borderRadius: BorderRadius.only(
+                            topLeft: Radius.circular(16),
+                            topRight: Radius.circular(16),
+                          ),
+                        ),
+                        child: const Row(
+                          children: [
+                            Text(
+                              "Thanh toán",
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.all(12.0),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _buildInfoRow(
-                      'Tổng tiền',
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Text(
-                          _bloc.total.toString().toVND(),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                          ),
-                        ),
-                      ),
-                    ),
-                    _buildInputRow(
-                      'Chiết khấu',
-                      _buildTextFieldWrapper(
-                        TextField(
-                          controller: chietKhauController,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
                           ],
-                          decoration: const InputDecoration(
-                            border: InputBorder.none,
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(vertical: 10),
-                            hintText: 'Nhập số tiền chiết khấu (VNĐ)...',
-                          ),
-                          onChanged: (text) {
-                            if (text.isNotEmpty) {
-                              var moneyText = text
-                                  .replaceAll(".", "")
-                                  .replaceAll("đ", "")
-                                  .nonBreaking
-                                  .trim();
-                              int money = int.tryParse(moneyText) ?? 0;
-                              if (money > _bloc.total) {
-                                context.showSnackBar(
-                                  "Chiết khấu không được vượt quá tổng tiền!",
-                                );
-                                setState(() {
-                                  String formattedText = _bloc.total
-                                      .toString()
-                                      .toVND();
-                                  chietKhauController.value = TextEditingValue(
-                                    text: formattedText,
-                                    selection: TextSelection.collapsed(
-                                      offset: formattedText.length > 2
-                                          ? formattedText.length - 2
-                                          : formattedText.length,
-                                    ),
-                                  );
-                                  _recalculateTotal();
-                                });
-                              } else {
-                                setState(() {
-                                  String formattedText = moneyText.toVND();
-                                  chietKhauController.value = TextEditingValue(
-                                    text: formattedText,
-                                    selection: TextSelection.collapsed(
-                                      offset: formattedText.length > 2
-                                          ? formattedText.length - 2
-                                          : formattedText.length,
-                                    ),
-                                  );
-                                  _recalculateTotal();
-                                });
-                              }
-                            } else {
-                              setState(() {
-                                _recalculateTotal();
-                              });
-                            }
-                          },
                         ),
                       ),
-                    ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _buildInputRow(
-                            'Trừ tích điểm',
-                            _buildTextFieldWrapper(
-                              TextField(
-                                controller: subSavePointController,
-                                style: const TextStyle(color: ColorUtil.red),
-                                keyboardType: TextInputType.number,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
-                                ],
-                                decoration: const InputDecoration(
-                                  border: InputBorder.none,
-                                  isDense: true,
-                                  contentPadding: EdgeInsets.symmetric(
-                                    vertical: 10,
+                      Padding(
+                        padding: const EdgeInsets.all(12.0),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _buildInfoRow(
+                              'Tổng tiền',
+                              Align(
+                                alignment: Alignment.centerRight,
+                                child: Text(
+                                  _bloc.total.toString().toVND(),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 16,
                                   ),
-                                  hintText: 'Điểm trừ...',
                                 ),
-                                onChanged: (text) {
-                                  if (text.isNotEmpty) {
-                                    int subPoints = int.tryParse(text) ?? 0;
-                                    var chietkhau = chietKhauController.text;
-                                    int discount =
-                                        int.tryParse(
-                                          chietkhau
-                                              .replaceAll(".", "")
-                                              .replaceAll("đ", "")
-                                              .nonBreaking
-                                              .trim(),
-                                        ) ??
-                                        0;
-                                    int maxAllowedPointsValue =
-                                        _bloc.total - discount;
-                                    if (maxAllowedPointsValue < 0) {
-                                      maxAllowedPointsValue = 0;
-                                    }
-                                    int maxAllowedPoints =
-                                        maxAllowedPointsValue ~/ 1000;
-
-                                    if (subPoints > _bloc.subSavePoint) {
-                                      context.showSnackBar("Không đủ điểm!");
-                                      setState(() {
-                                        subSavePointController.text = _bloc
-                                            .subSavePoint
-                                            .toString();
-                                        _recalculateTotal();
-                                      });
-                                    } else if (subPoints > maxAllowedPoints) {
-                                      context.showSnackBar(
-                                        "Số điểm trừ không được vượt quá số tiền thanh toán!",
-                                      );
-                                      setState(() {
-                                        subSavePointController.text =
-                                            maxAllowedPoints.toString();
-                                        _recalculateTotal();
-                                      });
+                              ),
+                            ),
+                            _buildInputRow(
+                              'Chiết khấu',
+                              _buildTextFieldWrapper(
+                                TextField(
+                                  controller: chietKhauController,
+                                  keyboardType: TextInputType.number,
+                                  inputFormatters: [
+                                    FilteringTextInputFormatter.digitsOnly,
+                                  ],
+                                  decoration: const InputDecoration(
+                                    border: InputBorder.none,
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.symmetric(
+                                      vertical: 10,
+                                    ),
+                                    hintText:
+                                        'Nhập số tiền chiết khấu (VNĐ)...',
+                                  ),
+                                  onChanged: (text) {
+                                    if (text.isNotEmpty) {
+                                      var moneyText = text
+                                          .replaceAll(".", "")
+                                          .replaceAll("đ", "")
+                                          .nonBreaking
+                                          .trim();
+                                      int money = int.tryParse(moneyText) ?? 0;
+                                      if (money > _bloc.total) {
+                                        context.showSnackBar(
+                                          "Chiết khấu không được vượt quá tổng tiền!",
+                                        );
+                                        setState(() {
+                                          String formattedText = _bloc.total
+                                              .toString()
+                                              .toVND();
+                                          chietKhauController
+                                              .value = TextEditingValue(
+                                            text: formattedText,
+                                            selection: TextSelection.collapsed(
+                                              offset: formattedText.length > 2
+                                                  ? formattedText.length - 2
+                                                  : formattedText.length,
+                                            ),
+                                          );
+                                          _recalculateTotal();
+                                        });
+                                      } else {
+                                        setState(() {
+                                          String formattedText = moneyText
+                                              .toVND();
+                                          chietKhauController
+                                              .value = TextEditingValue(
+                                            text: formattedText,
+                                            selection: TextSelection.collapsed(
+                                              offset: formattedText.length > 2
+                                                  ? formattedText.length - 2
+                                                  : formattedText.length,
+                                            ),
+                                          );
+                                          _recalculateTotal();
+                                        });
+                                      }
                                     } else {
                                       setState(() {
                                         _recalculateTotal();
                                       });
                                     }
-                                  } else {
-                                    setState(() {
-                                      _recalculateTotal();
-                                    });
-                                  }
-                                },
+                                  },
+                                ),
                               ),
                             ),
-                            bottomPadding: 10,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _buildInputRow(
-                            'Thuế VAT (%)',
-                            _buildTextFieldWrapper(
-                              TextField(
-                                controller: _vatController,
-                                style: const TextStyle(color: ColorUtil.red),
-                                keyboardType: TextInputType.number,
-                                inputFormatters: [
-                                  FilteringTextInputFormatter.digitsOnly,
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(
+                                  child: _buildInputRow(
+                                    'Trừ tích điểm',
+                                    _buildTextFieldWrapper(
+                                      TextField(
+                                        controller: subSavePointController,
+                                        style: const TextStyle(
+                                          color: ColorUtil.red,
+                                        ),
+                                        keyboardType: TextInputType.number,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter
+                                              .digitsOnly,
+                                        ],
+                                        decoration: const InputDecoration(
+                                          border: InputBorder.none,
+                                          isDense: true,
+                                          contentPadding: EdgeInsets.symmetric(
+                                            vertical: 10,
+                                          ),
+                                          hintText: 'Điểm trừ...',
+                                        ),
+                                        onChanged: (text) {
+                                          if (text.isNotEmpty) {
+                                            int subPoints =
+                                                int.tryParse(text) ?? 0;
+                                            var chietkhau =
+                                                chietKhauController.text;
+                                            int discount =
+                                                int.tryParse(
+                                                  chietkhau
+                                                      .replaceAll(".", "")
+                                                      .replaceAll("đ", "")
+                                                      .nonBreaking
+                                                      .trim(),
+                                                ) ??
+                                                0;
+                                            int maxAllowedPointsValue =
+                                                _bloc.total - discount;
+                                            if (maxAllowedPointsValue < 0) {
+                                              maxAllowedPointsValue = 0;
+                                            }
+                                            int maxAllowedPoints =
+                                                maxAllowedPointsValue ~/ 1000;
+
+                                            if (subPoints >
+                                                _bloc.subSavePoint) {
+                                              context.showSnackBar(
+                                                "Không đủ điểm!",
+                                              );
+                                              setState(() {
+                                                subSavePointController.text =
+                                                    _bloc.subSavePoint
+                                                        .toString();
+                                                _recalculateTotal();
+                                              });
+                                            } else if (subPoints >
+                                                maxAllowedPoints) {
+                                              context.showSnackBar(
+                                                "Số điểm trừ không được vượt quá số tiền thanh toán!",
+                                              );
+                                              setState(() {
+                                                subSavePointController.text =
+                                                    maxAllowedPoints.toString();
+                                                _recalculateTotal();
+                                              });
+                                            } else {
+                                              setState(() {
+                                                _recalculateTotal();
+                                              });
+                                            }
+                                          } else {
+                                            setState(() {
+                                              _recalculateTotal();
+                                            });
+                                          }
+                                        },
+                                      ),
+                                    ),
+                                    bottomPadding: 10,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _buildInputRow(
+                                    'Thuế VAT (%)',
+                                    _buildTextFieldWrapper(
+                                      TextField(
+                                        controller: _vatController,
+                                        style: const TextStyle(
+                                          color: ColorUtil.red,
+                                        ),
+                                        keyboardType: TextInputType.number,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter
+                                              .digitsOnly,
+                                        ],
+                                        decoration: const InputDecoration(
+                                          border: InputBorder.none,
+                                          isDense: true,
+                                          contentPadding: EdgeInsets.symmetric(
+                                            vertical: 10,
+                                          ),
+                                          hintText: '% VAT...',
+                                        ),
+                                        onChanged: (text) {
+                                          setState(() {
+                                            _recalculateTotal();
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                    bottomPadding: 10,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF8FAFC),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: Colors.grey.shade200),
+                              ),
+                              child: Column(
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text(
+                                        'Tổng thanh toán',
+                                        style: TextStyle(
+                                          color: ColorUtil.raisinBlack,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      Text(
+                                        _bloc.totalPay.toString().toVND(),
+                                        style: const TextStyle(
+                                          color: ColorUtil.red,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 18,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text(
+                                        'Tích điểm',
+                                        style: TextStyle(
+                                          color: ColorUtil.spanishGray,
+                                          fontSize: 14,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                      Text(
+                                        _bloc.savePoint.toString(),
+                                        style: const TextStyle(
+                                          color: ColorUtil.green,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ],
-                                decoration: const InputDecoration(
-                                  border: InputBorder.none,
-                                  isDense: true,
-                                  contentPadding: EdgeInsets.symmetric(
-                                    vertical: 10,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            const Text(
+                              'Hình thức thanh toán:',
+                              style: TextStyle(
+                                color: ColorUtil.raisinBlack,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(child: _paymentItem('Tiền mặt', 1)),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _paymentItem('Chuyển khoản', 2),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(child: _paymentItem('Cả 2', 3)),
+                              ],
+                            ),
+                            if (_bloc.paymentType == 2) ...[
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: const Color(0xFFBFDBFE),
                                   ),
-                                  hintText: '% VAT...',
                                 ),
-                                onChanged: (text) {
-                                  setState(() {
-                                    _recalculateTotal();
-                                  });
-                                },
-                              ),
-                            ),
-                            bottomPadding: 10,
-                          ),
-                        ),
-                      ],
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 10,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.grey.shade200),
-                      ),
-                      child: Column(
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Tổng thanh toán',
-                                style: TextStyle(
-                                  color: ColorUtil.raisinBlack,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                              Text(
-                                _bloc.totalPay.toString().toVND(),
-                                style: const TextStyle(
-                                  color: ColorUtil.red,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 18,
+                                child: const Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      Icons.qr_code_2_outlined,
+                                      color: Color(0xFF2563EB),
+                                      size: 20,
+                                    ),
+                                    SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Sau khi tạo đơn thành công, hệ thống sẽ hiển thị mã QR chuyển khoản. Kỹ thuật viên cho khách quét QR, sau đó chụp bill để kế toán kiểm tra.',
+                                        style: TextStyle(
+                                          color: Color(0xFF1E3A8A),
+                                          fontSize: 13,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
-                          ),
-                          const SizedBox(height: 6),
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              const Text(
-                                'Tích điểm',
-                                style: TextStyle(
-                                  color: ColorUtil.spanishGray,
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.w500,
-                                ),
+                            if (_bloc.paymentType == 3) ...[
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: _cashAmountController,
+                                      keyboardType: TextInputType.number,
+                                      inputFormatters: [
+                                        CurrencyInputFormatter(),
+                                      ],
+                                      decoration: const InputDecoration(
+                                        labelText: 'Tiền mặt',
+                                        hintText: 'Số tiền mặt',
+                                        isDense: true,
+                                        contentPadding: EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 12,
+                                        ),
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.all(
+                                            Radius.circular(12),
+                                          ),
+                                        ),
+                                        suffixText: 'đ',
+                                      ),
+                                      onChanged: (val) {
+                                        final cleanVal = val
+                                            .replaceAll('.', '')
+                                            .trim();
+                                        final parsed =
+                                            double.tryParse(cleanVal) ?? 0.0;
+                                        final transferStr =
+                                            _transferAmountController.text
+                                                .replaceAll('.', '')
+                                                .trim();
+                                        final transfer =
+                                            double.tryParse(transferStr) ?? 0.0;
+                                        final maxCash =
+                                            (_bloc.totalPay - transfer).clamp(
+                                              0.0,
+                                              _bloc.totalPay,
+                                            );
+                                        if (parsed > maxCash) {
+                                          final formatted =
+                                              NumberFormat.decimalPattern(
+                                                'vi_VN',
+                                              ).format(maxCash);
+                                          _cashAmountController
+                                              .value = TextEditingValue(
+                                            text: formatted,
+                                            selection: TextSelection.collapsed(
+                                              offset: formatted.length,
+                                            ),
+                                          );
+                                        }
+                                        setState(() {});
+                                      },
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: TextFormField(
+                                      controller: _transferAmountController,
+                                      keyboardType: TextInputType.number,
+                                      inputFormatters: [
+                                        CurrencyInputFormatter(),
+                                      ],
+                                      decoration: const InputDecoration(
+                                        labelText: 'Chuyển khoản',
+                                        hintText: 'Số tiền CK',
+                                        isDense: true,
+                                        contentPadding: EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 12,
+                                        ),
+                                        border: OutlineInputBorder(
+                                          borderRadius: BorderRadius.all(
+                                            Radius.circular(12),
+                                          ),
+                                        ),
+                                        suffixText: 'đ',
+                                      ),
+                                      onChanged: (val) {
+                                        final cleanVal = val
+                                            .replaceAll('.', '')
+                                            .trim();
+                                        final parsed =
+                                            double.tryParse(cleanVal) ?? 0.0;
+                                        final cashStr = _cashAmountController
+                                            .text
+                                            .replaceAll('.', '')
+                                            .trim();
+                                        final cash =
+                                            double.tryParse(cashStr) ?? 0.0;
+                                        final maxTransfer =
+                                            (_bloc.totalPay - cash).clamp(
+                                              0.0,
+                                              _bloc.totalPay,
+                                            );
+                                        if (parsed > maxTransfer) {
+                                          final formatted =
+                                              NumberFormat.decimalPattern(
+                                                'vi_VN',
+                                              ).format(maxTransfer);
+                                          _transferAmountController
+                                              .value = TextEditingValue(
+                                            text: formatted,
+                                            selection: TextSelection.collapsed(
+                                              offset: formatted.length,
+                                            ),
+                                          );
+                                        }
+                                        setState(() {});
+                                      },
+                                    ),
+                                  ),
+                                ],
                               ),
-                              Text(
-                                _bloc.savePoint.toString(),
-                                style: const TextStyle(
-                                  color: ColorUtil.green,
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 16,
+                              const SizedBox(height: 10),
+                              Container(
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFEFF6FF),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: const Color(0xFFBFDBFE),
+                                  ),
+                                ),
+                                child: const Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Icon(
+                                      Icons.qr_code_2_outlined,
+                                      color: Color(0xFF2563EB),
+                                      size: 20,
+                                    ),
+                                    SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Sau khi tạo đơn thành công, hệ thống sẽ hiển thị mã QR chuyển khoản. Kỹ thuật viên cho khách quét QR, sau đó chụp bill để kế toán kiểm tra.',
+                                        style: TextStyle(
+                                          color: Color(0xFF1E3A8A),
+                                          fontSize: 13,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'Hình thức thanh toán:',
-                      style: TextStyle(
-                        color: ColorUtil.raisinBlack,
-                        fontWeight: FontWeight.bold,
-                        fontSize: 14,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(child: _paymentItem('Tiền mặt', 1)),
-                        const SizedBox(width: 8),
-                        Expanded(child: _paymentItem('Chuyển khoản', 2)),
-                        const SizedBox(width: 8),
-                        Expanded(child: _paymentItem('Cả 2', 3)),
-                      ],
-                    ),
-                    if (_bloc.paymentType == 2) ...[
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFBFDBFE)),
-                        ),
-                        child: const Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.qr_code_2_outlined,
-                              color: Color(0xFF2563EB),
-                              size: 20,
-                            ),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Sau khi tạo đơn thành công, hệ thống sẽ hiển thị mã QR chuyển khoản. Kỹ thuật viên cho khách quét QR, sau đó chụp bill để kế toán kiểm tra.',
-                                style: TextStyle(
-                                  color: Color(0xFF1E3A8A),
-                                  fontSize: 13,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ),
                           ],
                         ),
                       ),
                     ],
-                    if (_bloc.paymentType == 3) ...[
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextFormField(
-                              controller: _cashAmountController,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [CurrencyInputFormatter()],
-                              decoration: const InputDecoration(
-                                labelText: 'Tiền mặt',
-                                hintText: 'Số tiền mặt',
-                                isDense: true,
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 12,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.all(
-                                    Radius.circular(12),
-                                  ),
-                                ),
-                                suffixText: 'đ',
-                              ),
-                              onChanged: (val) {
-                                final cleanVal = val.replaceAll('.', '').trim();
-                                final parsed = double.tryParse(cleanVal) ?? 0.0;
-                                final transferStr = _transferAmountController
-                                    .text
-                                    .replaceAll('.', '')
-                                    .trim();
-                                final transfer =
-                                    double.tryParse(transferStr) ?? 0.0;
-                                final maxCash = (_bloc.totalPay - transfer)
-                                    .clamp(0.0, _bloc.totalPay);
-                                if (parsed > maxCash) {
-                                  final formatted = NumberFormat.decimalPattern(
-                                    'vi_VN',
-                                  ).format(maxCash);
-                                  _cashAmountController.value =
-                                      TextEditingValue(
-                                        text: formatted,
-                                        selection: TextSelection.collapsed(
-                                          offset: formatted.length,
-                                        ),
-                                      );
-                                }
-                                setState(() {});
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextFormField(
-                              controller: _transferAmountController,
-                              keyboardType: TextInputType.number,
-                              inputFormatters: [CurrencyInputFormatter()],
-                              decoration: const InputDecoration(
-                                labelText: 'Chuyển khoản',
-                                hintText: 'Số tiền CK',
-                                isDense: true,
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 12,
-                                ),
-                                border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.all(
-                                    Radius.circular(12),
-                                  ),
-                                ),
-                                suffixText: 'đ',
-                              ),
-                              onChanged: (val) {
-                                final cleanVal = val.replaceAll('.', '').trim();
-                                final parsed = double.tryParse(cleanVal) ?? 0.0;
-                                final cashStr = _cashAmountController.text
-                                    .replaceAll('.', '')
-                                    .trim();
-                                final cash = double.tryParse(cashStr) ?? 0.0;
-                                final maxTransfer = (_bloc.totalPay - cash)
-                                    .clamp(0.0, _bloc.totalPay);
-                                if (parsed > maxTransfer) {
-                                  final formatted = NumberFormat.decimalPattern(
-                                    'vi_VN',
-                                  ).format(maxTransfer);
-                                  _transferAmountController.value =
-                                      TextEditingValue(
-                                        text: formatted,
-                                        selection: TextSelection.collapsed(
-                                          offset: formatted.length,
-                                        ),
-                                      );
-                                }
-                                setState(() {});
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: const Color(0xFFBFDBFE)),
-                        ),
-                        child: const Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Icon(
-                              Icons.qr_code_2_outlined,
-                              color: Color(0xFF2563EB),
-                              size: 20,
-                            ),
-                            SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                'Sau khi tạo đơn thành công, hệ thống sẽ hiển thị mã QR chuyển khoản. Kỹ thuật viên cho khách quét QR, sau đó chụp bill để kế toán kiểm tra.',
-                                style: TextStyle(
-                                  color: Color(0xFF1E3A8A),
-                                  fontSize: 13,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
                 _buildSectionMedia(),
                 ButtonWidget(
                   onTap: () {
-                    if (_bloc.totalPay == 0 &&
-                        (_bloc.paymentType == null || _bloc.paymentType == 0)) {
+                    if (widget.isRent) {
                       _bloc.paymentType = 1;
-                    }
-                    if (_bloc.totalPay > 0 &&
-                        (_bloc.paymentType == null || _bloc.paymentType == 0)) {
-                      context.showSnackBar(
-                        'Vui lòng chọn hình thức thanh toán',
-                      );
-                      return;
+                    } else {
+                      if (_bloc.totalPay == 0 &&
+                          (_bloc.paymentType == null ||
+                              _bloc.paymentType == 0)) {
+                        _bloc.paymentType = 1;
+                      }
+                      if (_bloc.totalPay > 0 &&
+                          (_bloc.paymentType == null ||
+                              _bloc.paymentType == 0)) {
+                        context.showSnackBar(
+                          'Vui lòng chọn hình thức thanh toán',
+                        );
+                        return;
+                      }
                     }
                     var getProductNew = _listProductsAll.where(
                       (element) =>
@@ -1826,18 +1864,21 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                           );
                           return;
                         }
-                        String priceText = item.value.text.trim();
-                        if (priceText.isEmpty) {
-                          context.showSnackBar(
-                            'Vui lòng nhập thành tiền cho vật tư ${item.key.text}',
-                          );
-                          return;
+                        String priceValue = "0";
+                        if (!widget.isRent) {
+                          String priceText = item.value.text.trim();
+                          if (priceText.isEmpty) {
+                            context.showSnackBar(
+                              'Vui lòng nhập thành tiền cho vật tư ${item.key.text}',
+                            );
+                            return;
+                          }
+                          priceValue = priceText
+                              .replaceAll(".", "")
+                              .replaceAll("đ", "")
+                              .nonBreaking
+                              .trim();
                         }
-                        String priceValue = priceText
-                            .replaceAll(".", "")
-                            .replaceAll("đ", "")
-                            .nonBreaking
-                            .trim();
                         int qty = int.tryParse(item.quantity.text.trim()) ?? 1;
                         if (qty <= 0) qty = 1;
                         lst1.add(
@@ -1869,7 +1910,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                       return;
                     }
 
-                    if (_bloc.paymentType == 3) {
+                    if (!widget.isRent && _bloc.paymentType == 3) {
                       final cash =
                           double.tryParse(
                             _cashAmountController.text
@@ -1959,23 +2000,28 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                       subType: calculatedSubType,
                       lstNew: lst1,
                       lstMaintain: lst2,
-                      total: _bloc.total,
-                      discount:
-                          int.tryParse(
-                            chietKhauController.text
-                                .replaceAll(".", "")
-                                .replaceAll("đ", "")
-                                .nonBreaking
-                                .trim(),
-                          ) ??
-                          0,
-                      vat: int.tryParse(_vatController.text) ?? 0,
-                      totalPay: _bloc.totalPay,
-                      savePoint: _bloc.savePoint,
-                      subSavePoint: (_bloc.total == 0 && _bloc.totalPay == 0)
+                      total: widget.isRent ? 0 : _bloc.total,
+                      discount: widget.isRent
+                          ? 0
+                          : (int.tryParse(
+                                  chietKhauController.text
+                                      .replaceAll(".", "")
+                                      .replaceAll("đ", "")
+                                      .nonBreaking
+                                      .trim(),
+                                ) ??
+                                0),
+                      vat: widget.isRent
+                          ? 0
+                          : (int.tryParse(_vatController.text) ?? 0),
+                      totalPay: widget.isRent ? 0 : _bloc.totalPay,
+                      savePoint: widget.isRent ? 0 : _bloc.savePoint,
+                      subSavePoint:
+                          widget.isRent ||
+                              (_bloc.total == 0 && _bloc.totalPay == 0)
                           ? 0
                           : (int.tryParse(subSavePointController.text) ?? 0),
-                      paymentType: _bloc.paymentType!,
+                      paymentType: widget.isRent ? 1 : _bloc.paymentType!,
                       images: _listPath,
                       staff: _bloc.taskModel?.staff?.username,
                       ghichu: _noteController.text,
@@ -2018,18 +2064,22 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                     onTap: () {
                       if (App.instance.userApp?.isUserRole() != true) return;
                       if (_isLoading) return;
-                      if (_bloc.totalPay == 0 &&
-                          (_bloc.paymentType == null ||
-                              _bloc.paymentType == 0)) {
+                      if (widget.isRent) {
                         _bloc.paymentType = 1;
-                      }
-                      if (_bloc.totalPay > 0 &&
-                          (_bloc.paymentType == null ||
-                              _bloc.paymentType == 0)) {
-                        context.showSnackBar(
-                          'Vui lòng chọn hình thức thanh toán',
-                        );
-                        return;
+                      } else {
+                        if (_bloc.totalPay == 0 &&
+                            (_bloc.paymentType == null ||
+                                _bloc.paymentType == 0)) {
+                          _bloc.paymentType = 1;
+                        }
+                        if (_bloc.totalPay > 0 &&
+                            (_bloc.paymentType == null ||
+                                _bloc.paymentType == 0)) {
+                          context.showSnackBar(
+                            'Vui lòng chọn hình thức thanh toán',
+                          );
+                          return;
+                        }
                       }
                       final now = DateTime.now().millisecondsSinceEpoch;
                       if (now - _lastClickTime < 2000) return;
@@ -2126,18 +2176,21 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                             );
                             return;
                           }
-                          String priceText = item.value.text.trim();
-                          if (priceText.isEmpty) {
-                            context.showSnackBar(
-                              'Vui lòng nhập thành tiền cho vật tư ${item.key.text}',
-                            );
-                            return;
+                          String priceValue = "0";
+                          if (!widget.isRent) {
+                            String priceText = item.value.text.trim();
+                            if (priceText.isEmpty) {
+                              context.showSnackBar(
+                                'Vui lòng nhập thành tiền cho vật tư ${item.key.text}',
+                              );
+                              return;
+                            }
+                            priceValue = priceText
+                                .replaceAll(".", "")
+                                .replaceAll("đ", "")
+                                .nonBreaking
+                                .trim();
                           }
-                          String priceValue = priceText
-                              .replaceAll(".", "")
-                              .replaceAll("đ", "")
-                              .nonBreaking
-                              .trim();
                           int qty =
                               int.tryParse(item.quantity.text.trim()) ?? 1;
                           if (qty <= 0) qty = 1;
@@ -2199,7 +2252,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         return;
                       }
 
-                      if (_bloc.paymentType == 3) {
+                      if (!widget.isRent && _bloc.paymentType == 3) {
                         final cash =
                             double.tryParse(
                               _cashAmountController.text
@@ -2287,47 +2340,38 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                           getProductNew.isNotEmpty ? getProductNew.first.id : 0,
                           lst1,
                           lst2,
-                          _bloc.total,
-                          (int.tryParse(
-                                chietKhauController.text
-                                    .replaceAll(".", "")
-                                    .replaceAll("đ", "")
-                                    .nonBreaking
-                                    .trim(),
-                              ) ??
-                              0),
-                          (_bloc.total == 0 && _bloc.totalPay == 0)
+                          widget.isRent ? 0 : _bloc.total,
+                          widget.isRent
+                              ? 0
+                              : (int.tryParse(
+                                      chietKhauController.text
+                                          .replaceAll(".", "")
+                                          .replaceAll("đ", "")
+                                          .nonBreaking
+                                          .trim(),
+                                    ) ??
+                                    0),
+                          widget.isRent ||
+                                  (_bloc.total == 0 && _bloc.totalPay == 0)
                               ? 0
                               : (int.tryParse(subSavePointController.text) ??
                                     0),
-                          _bloc.totalPay,
-                          _bloc.savePoint,
-                          _bloc.paymentType!,
-                          _vatController.text.isEmpty
+                          widget.isRent ? 0 : _bloc.totalPay,
+                          widget.isRent ? 0 : _bloc.savePoint,
+                          widget.isRent ? 1 : _bloc.paymentType!,
+                          widget.isRent || _vatController.text.isEmpty
                               ? '0'
                               : _vatController.text,
                           _listPath,
                           addressCustomerController.text,
                           addressCustomerControllerSP.text,
                           widget.isRent ? _rentalDurationController.text : '0',
-                          widget.isRent
-                              ? _depositController.text
-                                    .replaceAll(".", "")
-                                    .replaceAll("đ", "")
-                                    .nonBreaking
-                                    .trim()
-                              : '0',
-                          widget.isRent
-                              ? _monthlyPaymentController.text
-                                    .replaceAll(".", "")
-                                    .replaceAll("đ", "")
-                                    .nonBreaking
-                                    .trim()
-                              : '0',
+                          '0',
+                          '0',
                           widget.isRent ? _selectedEndDate : DateTime.now(),
                           _noteController.text,
                           subType,
-                          cashAmount: _bloc.paymentType == 3
+                          cashAmount: !widget.isRent && _bloc.paymentType == 3
                               ? (double.tryParse(
                                       _cashAmountController.text
                                           .replaceAll('.', '')
@@ -2335,7 +2379,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                     ) ??
                                     0.0)
                               : null,
-                          transferAmount: _bloc.paymentType == 3
+                          transferAmount:
+                              !widget.isRent && _bloc.paymentType == 3
                               ? (double.tryParse(
                                       _transferAmountController.text
                                           .replaceAll('.', '')
@@ -2353,7 +2398,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                     margin: const EdgeInsets.fromLTRB(12, 4, 12, 24),
                     color: Colors.blue,
                     child: Text(
-                      _bloc.paymentType == 2 || _bloc.paymentType == 3
+                      !widget.isRent &&
+                              (_bloc.paymentType == 2 || _bloc.paymentType == 3)
                           ? "TẠO ĐƠN & HIỂN THỊ QR"
                           : "HOÀN THÀNH",
                       textAlign: TextAlign.center,
@@ -2532,6 +2578,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     int? coreCount,
     required VoidCallback onTap,
     VoidCallback? onClear,
+    bool isLocked = false,
   }) {
     final bool hasSelection =
         selectedTitle != null && selectedTitle.trim().isNotEmpty;
@@ -2540,10 +2587,12 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       color: hasSelection ? const Color(0xFFF0FDF4) : const Color(0xFFF8FAFC),
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
-        onTap: () {
-          FocusManager.instance.primaryFocus?.unfocus();
-          onTap();
-        },
+        onTap: isLocked
+            ? null
+            : () {
+                FocusManager.instance.primaryFocus?.unfocus();
+                onTap();
+              },
         borderRadius: BorderRadius.circular(12),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
@@ -2658,7 +2707,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                 ),
               ),
               const SizedBox(width: 6),
-              if (hasSelection && onClear != null)
+              if (hasSelection && onClear != null && !isLocked)
                 InkWell(
                   onTap: onClear,
                   borderRadius: BorderRadius.circular(16),
@@ -2672,11 +2721,15 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                   ),
                 ),
               Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 22,
-                color: hasSelection
-                    ? ColorUtil.bangladeshGreen
-                    : Colors.grey.shade500,
+                isLocked
+                    ? Icons.lock_outline_rounded
+                    : Icons.keyboard_arrow_down_rounded,
+                size: isLocked ? 18 : 22,
+                color: isLocked
+                    ? Colors.grey.shade500
+                    : (hasSelection
+                          ? ColorUtil.bangladeshGreen
+                          : Colors.grey.shade500),
               ),
             ],
           ),
@@ -2703,10 +2756,14 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       }
     }
 
+    final bool isLocked =
+        _hasPreassignedRentProduct && _currentSelectedProductValue != 0;
     final String? selectedName = selectedOrder != null
         ? (selectedOrder.product?.name ?? selectedOrder.proad?.name ?? '')
-        : null;
-    final String? selectedAddress = selectedOrder?.address;
+        : (isLocked ? _bloc.taskModel?.productInfo?.name : null);
+    final String? selectedAddress =
+        selectedOrder?.address ??
+        (isLocked ? _bloc.taskModel?.productInfo?.address : null);
     final int? coreCount = selectedOrder?.productFilterCoresModel?.length;
 
     return _buildProductSelectorTrigger(
@@ -2715,8 +2772,9 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       selectedTitle: selectedName,
       selectedSubtitle: selectedAddress,
       coreCount: coreCount,
+      isLocked: isLocked,
       onTap: () => _showOldProductPickerSheet(selectableProducts),
-      onClear: selectedOrder != null
+      onClear: (selectedOrder != null && !isLocked)
           ? () {
               setState(() {
                 _currentSelectedProductValue = 0;
@@ -3833,8 +3891,9 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                                 height: 22,
                                                 alignment: Alignment.center,
                                                 decoration: BoxDecoration(
-                                                  color: const Color(0xFFF59E0B)
-                                                      .withValues(alpha: 0.16),
+                                                  color: const Color(
+                                                    0xFFF59E0B,
+                                                  ).withValues(alpha: 0.16),
                                                   borderRadius:
                                                       BorderRadius.circular(6),
                                                 ),
@@ -4247,122 +4306,129 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                             ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        // Ô nhập Giá / Thành tiền
-                        Expanded(
-                          child: Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(8),
-                              border: Border.all(color: Colors.grey.shade300),
-                            ),
-                            child: Row(
-                              children: [
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                  ),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: Colors.grey.shade50,
-                                    borderRadius: const BorderRadius.only(
-                                      topLeft: Radius.circular(7),
-                                      bottomLeft: Radius.circular(7),
+                        if (!widget.isRent) ...[
+                          const SizedBox(width: 8),
+                          // Ô nhập Giá / Thành tiền
+                          Expanded(
+                            child: Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(8),
+                                border: Border.all(color: Colors.grey.shade300),
+                              ),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
                                     ),
-                                  ),
-                                  child: Text(
-                                    "Giá",
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.grey.shade700,
-                                    ),
-                                  ),
-                                ),
-                                Container(
-                                  width: 1,
-                                  height: double.infinity,
-                                  color: Colors.grey.shade300,
-                                ),
-                                Expanded(
-                                  child: TextField(
-                                    controller: lstKeyValueCores[i].value,
-                                    textAlign: TextAlign.right,
-                                    textAlignVertical: TextAlignVertical.center,
-                                    keyboardType: TextInputType.number,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                    ],
-                                    decoration: InputDecoration(
-                                      hintText: '0 đ',
-                                      hintStyle: TextStyle(
-                                        fontSize: 13,
-                                        color: Colors.grey.shade400,
-                                        fontWeight: FontWeight.w500,
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: Colors.grey.shade50,
+                                      borderRadius: const BorderRadius.only(
+                                        topLeft: Radius.circular(7),
+                                        bottomLeft: Radius.circular(7),
                                       ),
-                                      isDense: true,
-                                      contentPadding:
-                                          const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 0,
-                                          ),
-                                      border: InputBorder.none,
                                     ),
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.bold,
-                                      color: ColorUtil.raisinBlack,
+                                    child: Text(
+                                      "Giá",
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: Colors.grey.shade700,
+                                      ),
                                     ),
-                                    onChanged: (text) {
-                                      if (lstKeyValueCores[i].key.text == '') {
-                                        lstKeyValueCores[i].value.text = '';
-                                        context.showSnackBar(
-                                          "Vui lòng chọn sản phẩm!",
-                                        );
-                                        return;
-                                      } else {
-                                        setState(() {
-                                          final cleanDigits = text
-                                              .replaceAll(".", "")
-                                              .replaceAll("đ", "")
-                                              .nonBreaking
-                                              .trim();
-                                          if (cleanDigits.isEmpty) {
-                                            lstKeyValueCores[i].value.value =
-                                                const TextEditingValue(
-                                                  text: '',
-                                                  selection:
-                                                      TextSelection.collapsed(
-                                                        offset: 0,
-                                                      ),
-                                                );
-                                          } else {
-                                            String formattedText = cleanDigits
-                                                .toVND();
-                                            lstKeyValueCores[i]
-                                                .value
-                                                .value = TextEditingValue(
-                                              text: formattedText,
-                                              selection:
-                                                  TextSelection.collapsed(
-                                                    offset:
-                                                        formattedText.length > 2
-                                                        ? formattedText.length -
-                                                              2
-                                                        : formattedText.length,
-                                                  ),
-                                            );
-                                          }
-                                          _recalculateTotal();
-                                        });
-                                      }
-                                    },
                                   ),
-                                ),
-                              ],
+                                  Container(
+                                    width: 1,
+                                    height: double.infinity,
+                                    color: Colors.grey.shade300,
+                                  ),
+                                  Expanded(
+                                    child: TextField(
+                                      controller: lstKeyValueCores[i].value,
+                                      textAlign: TextAlign.right,
+                                      textAlignVertical:
+                                          TextAlignVertical.center,
+                                      keyboardType: TextInputType.number,
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.digitsOnly,
+                                      ],
+                                      decoration: InputDecoration(
+                                        hintText: '0 đ',
+                                        hintStyle: TextStyle(
+                                          fontSize: 13,
+                                          color: Colors.grey.shade400,
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                        isDense: true,
+                                        contentPadding:
+                                            const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 0,
+                                            ),
+                                        border: InputBorder.none,
+                                      ),
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: ColorUtil.raisinBlack,
+                                      ),
+                                      onChanged: (text) {
+                                        if (lstKeyValueCores[i].key.text ==
+                                            '') {
+                                          lstKeyValueCores[i].value.text = '';
+                                          context.showSnackBar(
+                                            "Vui lòng chọn sản phẩm!",
+                                          );
+                                          return;
+                                        } else {
+                                          setState(() {
+                                            final cleanDigits = text
+                                                .replaceAll(".", "")
+                                                .replaceAll("đ", "")
+                                                .nonBreaking
+                                                .trim();
+                                            if (cleanDigits.isEmpty) {
+                                              lstKeyValueCores[i].value.value =
+                                                  const TextEditingValue(
+                                                    text: '',
+                                                    selection:
+                                                        TextSelection.collapsed(
+                                                          offset: 0,
+                                                        ),
+                                                  );
+                                            } else {
+                                              String formattedText = cleanDigits
+                                                  .toVND();
+                                              lstKeyValueCores[i]
+                                                  .value
+                                                  .value = TextEditingValue(
+                                                text: formattedText,
+                                                selection:
+                                                    TextSelection.collapsed(
+                                                      offset:
+                                                          formattedText.length >
+                                                              2
+                                                          ? formattedText
+                                                                    .length -
+                                                                2
+                                                          : formattedText
+                                                                .length,
+                                                    ),
+                                              );
+                                            }
+                                            _recalculateTotal();
+                                          });
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
+                        ],
                       ],
                     ),
                   ),
@@ -6935,14 +7001,16 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     final ProductModel? selectedProduct = _getSelectedNewMachineProduct();
     final String selectedText = currentSelectedProductAllValue.text.trim();
     final int? coreCount = selectedProduct?.productFilterCores?.length;
+    final bool isLocked = _hasPreassignedRentProduct && selectedText.isNotEmpty;
 
     return _buildProductSelectorTrigger(
       leadingIcon: Icons.add_box_outlined,
       placeholder: 'Tìm và chọn sản phẩm thêm mới...',
       selectedTitle: selectedText.isNotEmpty ? selectedText : null,
       coreCount: coreCount,
+      isLocked: isLocked,
       onTap: _showNewProductPickerSheet,
-      onClear: selectedText.isNotEmpty
+      onClear: (selectedText.isNotEmpty && !isLocked)
           ? () {
               currentSelectedProductAllValue.clear();
               _syncSelectedMachineToCoreTable();

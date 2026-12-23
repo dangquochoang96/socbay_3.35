@@ -170,7 +170,9 @@ abstract final class ApiEndpoints {
       '/socbay/order/sales-income-bySale/$userId';
   static String orderLastReplaceFilterCore(Object? userId) =>
       '/socbay/order/last-replace-filter-core/$userId';
-  static const listOrderPayments = '/socbay/order-payments';
+  static const orderPaymentReceipts = '/socbay/order-payments/receipts';
+  static String orderPaymentReceiptDetail(String billType, Object id) =>
+      '/socbay/order-payments/receipts/$billType/$id';
 
   // =========================
   // Retail Order Warehouse
@@ -220,6 +222,17 @@ abstract final class ApiEndpoints {
   static String ktvCollectionConfirm(String billType, Object id) =>
       '/socbay/ktv/collections/$billType/$id/confirm';
   static const ktvWallet = '/socbay/ktv/wallet';
+
+  // =========================
+  // DEBTS (QUẢN LÝ CÔNG NỢ SALE/ADMIN)
+  // =========================
+  static const debts = '/socbay/debts';
+  static String debtDetail(String billType, Object id) =>
+      '/socbay/debts/$billType/$id';
+  static String debtApprove(String billType, Object id) =>
+      '/socbay/debts/$billType/$id/approve';
+  static String debtSupplementPayment(String billType, Object id) =>
+      '/socbay/debts/$billType/$id/supplement-payment';
 
   // =========================
   // LOCATION TRACK
