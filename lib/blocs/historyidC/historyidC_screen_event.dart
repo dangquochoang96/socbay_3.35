@@ -8,8 +8,9 @@ class HistotyiDCScreenStartEvent extends HistoryidCScreenEvent {}
 
 class HistoryidCScreenTabPressEvent extends HistoryidCScreenEvent {
   final int index;
+  final String? search;
 
-  HistoryidCScreenTabPressEvent(this.index);
+  HistoryidCScreenTabPressEvent(this.index, {this.search});
 }
 
 class BookingDeleteidCTaskEvent extends HistoryidCScreenEvent {

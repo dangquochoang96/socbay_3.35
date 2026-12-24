@@ -77,7 +77,7 @@ class _KtvWalletScreenState extends State<KtvWalletScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(state.message),
-          backgroundColor: ColorUtil.green,
+          backgroundColor: ColorUtil.bangladeshGreen,
         ),
       );
     } else if (state is KtvWalletSubmitFailureState) {
@@ -321,7 +321,7 @@ class _KtvWalletScreenState extends State<KtvWalletScreen> {
                 title: 'Nộp tiền',
                 subtitle: 'Nộp tiền về công ty',
                 icon: Icons.archive_outlined,
-                color: ColorUtil.green,
+                color: ColorUtil.bangladeshGreen,
                 onTap: () => _showRequestFormBottomSheet(isAdvance: false),
               ),
             ),
@@ -422,7 +422,7 @@ class _KtvWalletScreenState extends State<KtvWalletScreen> {
 
   Widget _buildTransactionItem(WalletTransactionModel tx) {
     final bool isOutflow = tx.action == 0;
-    final Color amountColor = isOutflow ? ColorUtil.red : ColorUtil.green;
+    final Color amountColor = isOutflow ? ColorUtil.red : ColorUtil.bangladeshGreen;
     final String prefix = isOutflow ? '-' : '+';
 
     String txTitle = 'Giao dịch ví';

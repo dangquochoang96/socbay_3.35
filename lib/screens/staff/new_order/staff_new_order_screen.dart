@@ -1137,7 +1137,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         Text(
                           _bloc.taskModel?.customer?.phone ?? '',
                           style: const TextStyle(
-                            color: ColorUtil.green,
+                            color: ColorUtil.bangladeshGreen,
                             fontWeight: FontWeight.bold,
                             fontSize: 14,
                           ),
@@ -1590,7 +1590,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                       Text(
                                         _bloc.savePoint.toString(),
                                         style: const TextStyle(
-                                          color: ColorUtil.green,
+                                          color: ColorUtil.bangladeshGreen,
                                           fontWeight: FontWeight.bold,
                                           fontSize: 16,
                                         ),
@@ -7176,10 +7176,10 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
           Container(
             padding: const EdgeInsets.all(6),
             decoration: BoxDecoration(
-              color: ColorUtil.green.withValues(alpha: 0.1),
+              color: ColorUtil.bangladeshGreen.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, color: ColorUtil.green, size: 18),
+            child: Icon(icon, color: ColorUtil.bangladeshGreen, size: 18),
           ),
           const SizedBox(width: 8),
           Expanded(

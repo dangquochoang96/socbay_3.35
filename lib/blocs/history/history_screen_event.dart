@@ -6,7 +6,8 @@ class HistoryScreenStartedEvent extends HistoryScreenEvent {}
 
 class HistoryScreenTabPressEvent extends HistoryScreenEvent {
   final int index;
-  HistoryScreenTabPressEvent(this.index);
+  final String? search;
+  HistoryScreenTabPressEvent(this.index, {this.search});
 }
 
 class BookingDeleteTaskEvent extends HistoryScreenEvent {

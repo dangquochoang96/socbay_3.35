@@ -50,6 +50,16 @@ class DebtDetailSupplementPaymentEvent extends DebtDetailEvent {
   });
 }
 
+class DebtDetailAssignCollectorEvent extends DebtDetailEvent {
+  final int? collectorKtvId;
+  final String? notes;
+
+  const DebtDetailAssignCollectorEvent({
+    this.collectorKtvId,
+    this.notes,
+  });
+}
+
 abstract class DebtDetailState {}
 
 class DebtDetailInitial extends DebtDetailState {}
@@ -102,6 +112,7 @@ class DebtDetailBloc extends Bloc<DebtDetailEvent, DebtDetailState> {
     on<DebtDetailLoadEvent>(_onLoad);
     on<DebtDetailApproveEvent>(_onApprove);
     on<DebtDetailSupplementPaymentEvent>(_onSupplementPayment);
+    on<DebtDetailAssignCollectorEvent>(_onAssignCollector);
   }
 
   Future<void> _onLoad(
@@ -213,6 +224,54 @@ class DebtDetailBloc extends Bloc<DebtDetailEvent, DebtDetailState> {
           detail: updated,
           isSubmitting: false,
           successMessage: message,
+        ),
+      );
+    } catch (e) {
+      LoggerUtil.error(e.toString());
+      emit(
+        current.copyWith(
+          isSubmitting: false,
+          errorMessage: e.toString().replaceFirst('Exception: ', ''),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onAssignCollector(
+    DebtDetailAssignCollectorEvent event,
+    Emitter<DebtDetailState> emit,
+  ) async {
+    final current = state;
+    if (current is! DebtDetailLoaded || _billType == null || _id == null) {
+      return;
+    }
+
+    emit(current.copyWith(isSubmitting: true, clearMessages: true));
+    try {
+      final result = await service.assignCollector(
+        billType: _billType!,
+        id: _id!,
+        collectorKtvId: event.collectorKtvId,
+        notes: event.notes,
+      );
+
+      App.instance.eventBus.fire(EventBusReloadDebtsEvent());
+
+      DebtDetail updated = current.detail;
+      try {
+        updated = await service.fetchDebtDetail(
+          billType: _billType!,
+          id: _id!,
+        );
+      } catch (reloadErr) {
+        LoggerUtil.error(reloadErr.toString());
+      }
+
+      emit(
+        DebtDetailLoaded(
+          detail: updated,
+          isSubmitting: false,
+          successMessage: result.message,
         ),
       );
     } catch (e) {

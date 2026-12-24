@@ -15,6 +15,7 @@ abstract final class ApiEndpoints {
   static const updateStaff = '/user/update-staff';
   static const updateUser = '/user/updateUser';
   static const userListStaff = '/user/listStaff';
+  static const userListAllKtv = '/user/listAllKTV';
   static const userSupport = '/user/support';
   static const userCheck = '/user/check';
   static const userNearest = '/user/nearest';
@@ -233,6 +234,8 @@ abstract final class ApiEndpoints {
       '/socbay/debts/$billType/$id/approve';
   static String debtSupplementPayment(String billType, Object id) =>
       '/socbay/debts/$billType/$id/supplement-payment';
+  static String debtAssignCollector(String billType, Object id) =>
+      '/socbay/debts/$billType/$id/assign-collector';
 
   // =========================
   // LOCATION TRACK

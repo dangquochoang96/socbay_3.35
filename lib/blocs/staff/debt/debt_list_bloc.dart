@@ -29,6 +29,11 @@ class DebtListBillTypeChangedEvent extends DebtListEvent {
   const DebtListBillTypeChangedEvent(this.billType);
 }
 
+class DebtListOrderCategoryChangedEvent extends DebtListEvent {
+  final String orderCategory;
+  const DebtListOrderCategoryChangedEvent(this.orderCategory);
+}
+
 class DebtListSearchChangedEvent extends DebtListEvent {
   final String search;
   const DebtListSearchChangedEvent(this.search);
@@ -78,6 +83,20 @@ class DebtListQuickSupplementEvent extends DebtListEvent {
   });
 }
 
+class DebtListAssignCollectorEvent extends DebtListEvent {
+  final String billType;
+  final int id;
+  final int? collectorKtvId;
+  final String? notes;
+
+  const DebtListAssignCollectorEvent({
+    required this.billType,
+    required this.id,
+    this.collectorKtvId,
+    this.notes,
+  });
+}
+
 abstract class DebtListState {}
 
 class DebtListInitial extends DebtListState {}
@@ -91,6 +110,7 @@ class DebtListLoaded extends DebtListState {
   final DebtPaginationMeta meta;
   final String status;
   final String billType;
+  final String orderCategory;
   final String search;
   final String? startDate;
   final String? endDate;
@@ -107,6 +127,7 @@ class DebtListLoaded extends DebtListState {
     required this.meta,
     required this.status,
     required this.billType,
+    this.orderCategory = 'all',
     required this.search,
     this.startDate,
     this.endDate,
@@ -122,6 +143,7 @@ class DebtListLoaded extends DebtListState {
   bool get hasActiveFilters =>
       status != 'all' ||
       billType != 'all' ||
+      orderCategory != 'all' ||
       search.trim().isNotEmpty ||
       (startDate != null && startDate!.isNotEmpty) ||
       (endDate != null && endDate!.isNotEmpty);
@@ -133,6 +155,7 @@ class DebtListLoaded extends DebtListState {
     DebtPaginationMeta? meta,
     String? status,
     String? billType,
+    String? orderCategory,
     String? search,
     String? startDate,
     String? endDate,
@@ -151,6 +174,7 @@ class DebtListLoaded extends DebtListState {
       meta: meta ?? this.meta,
       status: status ?? this.status,
       billType: billType ?? this.billType,
+      orderCategory: orderCategory ?? this.orderCategory,
       search: search ?? this.search,
       startDate: clearDateRange ? null : (startDate ?? this.startDate),
       endDate: clearDateRange ? null : (endDate ?? this.endDate),
@@ -185,6 +209,7 @@ class DebtListBloc extends Bloc<DebtListEvent, DebtListState> {
   DebtPaginationMeta meta = const DebtPaginationMeta();
   String status = 'all';
   String billType = 'all';
+  String orderCategory = 'all';
   String search = '';
   String? startDate;
   String? endDate;
@@ -201,11 +226,13 @@ class DebtListBloc extends Bloc<DebtListEvent, DebtListState> {
     on<DebtListLoadMoreEvent>(_onLoadMore);
     on<DebtListStatusChangedEvent>(_onStatusChanged);
     on<DebtListBillTypeChangedEvent>(_onBillTypeChanged);
+    on<DebtListOrderCategoryChangedEvent>(_onOrderCategoryChanged);
     on<DebtListSearchChangedEvent>(_onSearchChanged);
     on<DebtListDateRangeChangedEvent>(_onDateRangeChanged);
     on<DebtListClearFiltersEvent>(_onClearFilters);
     on<DebtListQuickApproveEvent>(_onQuickApprove);
     on<DebtListQuickSupplementEvent>(_onQuickSupplement);
+    on<DebtListAssignCollectorEvent>(_onAssignCollector);
   }
 
   Future<void> _onLoad(
@@ -230,6 +257,15 @@ class DebtListBloc extends Bloc<DebtListEvent, DebtListState> {
   ) async {
     if (billType == event.billType) return;
     billType = event.billType;
+    await _reloadFirstPage(emit, showFullLoading: false);
+  }
+
+  Future<void> _onOrderCategoryChanged(
+    DebtListOrderCategoryChangedEvent event,
+    Emitter<DebtListState> emit,
+  ) async {
+    if (orderCategory == event.orderCategory) return;
+    orderCategory = event.orderCategory;
     await _reloadFirstPage(emit, showFullLoading: false);
   }
 
@@ -258,6 +294,7 @@ class DebtListBloc extends Bloc<DebtListEvent, DebtListState> {
   ) async {
     status = 'all';
     billType = 'all';
+    orderCategory = 'all';
     search = '';
     startDate = null;
     endDate = null;
@@ -303,6 +340,7 @@ class DebtListBloc extends Bloc<DebtListEvent, DebtListState> {
       final response = await service.fetchDebts(
         status: status,
         billType: _apiBillType,
+        orderCategory: orderCategory,
         search: _apiSearch,
         startDate: startDate,
         endDate: endDate,
@@ -325,6 +363,7 @@ class DebtListBloc extends Bloc<DebtListEvent, DebtListState> {
           meta: meta,
           status: status,
           billType: billType,
+          orderCategory: orderCategory,
           search: search,
           startDate: startDate,
           endDate: endDate,
@@ -362,6 +401,7 @@ class DebtListBloc extends Bloc<DebtListEvent, DebtListState> {
       final response = await service.fetchDebts(
         status: status,
         billType: _apiBillType,
+        orderCategory: orderCategory,
         search: _apiSearch,
         startDate: startDate,
         endDate: endDate,
@@ -384,6 +424,7 @@ class DebtListBloc extends Bloc<DebtListEvent, DebtListState> {
           meta: meta,
           status: status,
           billType: billType,
+          orderCategory: orderCategory,
           search: search,
           startDate: startDate,
           endDate: endDate,
@@ -458,6 +499,39 @@ class DebtListBloc extends Bloc<DebtListEvent, DebtListState> {
         emit,
         showFullLoading: false,
         actionSuccessMessage: msg,
+      );
+    } catch (e) {
+      LoggerUtil.error(e.toString());
+      emit(
+        current.copyWith(
+          isSubmittingAction: false,
+          actionErrorMessage: e.toString().replaceFirst('Exception: ', ''),
+        ),
+      );
+    }
+  }
+
+  Future<void> _onAssignCollector(
+    DebtListAssignCollectorEvent event,
+    Emitter<DebtListState> emit,
+  ) async {
+    final current = state;
+    if (current is! DebtListLoaded) return;
+
+    emit(
+      current.copyWith(isSubmittingAction: true, clearActionMessages: true),
+    );
+    try {
+      final result = await service.assignCollector(
+        billType: event.billType,
+        id: event.id,
+        collectorKtvId: event.collectorKtvId,
+        notes: event.notes,
+      );
+      await _reloadFirstPage(
+        emit,
+        showFullLoading: false,
+        actionSuccessMessage: result.message,
       );
     } catch (e) {
       LoggerUtil.error(e.toString());

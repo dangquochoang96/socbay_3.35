@@ -23,6 +23,7 @@ class HistoryidCScreenBloc
   List<TaskModel> lstBooking = [];
   List<OrderModel> lstMachine = [];
   List<UserModel> lsUserModel = [];
+  String productSearch = '';
 
   int subSavePoint = 0;
   TaskModel? taskModel;
@@ -91,9 +92,16 @@ class HistoryidCScreenBloc
         LoggerUtil.log(exception.toString());
       }
     } else {
+      if (event.search != null) {
+        productSearch = event.search!.trim();
+      }
       try {
+        final queryParams = productSearch.isNotEmpty
+            ? {'search': productSearch}
+            : null;
         var url = AppConfig.instance.apiUri(
           ApiEndpoints.userProducts(args['id']),
+          queryParams,
         );
         print(AppConfig.instance.apiUrl(ApiEndpoints.userProducts(args['id'])));
 

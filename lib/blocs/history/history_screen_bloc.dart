@@ -17,6 +17,7 @@ class HistoryScreenBloc extends Bloc<HistoryScreenEvent, HistoryScreenState> {
   final ApiRepository apiRepository;
   List<TaskModel> lstBooking = [];
   List<OrderModel> lstMachine = [];
+  String productSearch = '';
   bool isLoading = false;
   HistoryScreenBloc({required this.apiRepository})
     : super(HistoryScreenInitialState(initialIndex: 1)) {
@@ -48,9 +49,16 @@ class HistoryScreenBloc extends Bloc<HistoryScreenEvent, HistoryScreenState> {
         LoggerUtil.log(exception.toString());
       }
     } else {
+      if (event.search != null) {
+        productSearch = event.search!.trim();
+      }
       try {
+        final queryParams = productSearch.isNotEmpty
+            ? {'search': productSearch}
+            : null;
         var url = AppConfig.instance.apiUri(
           ApiEndpoints.userProducts(App.instance.userApp?.id),
+          queryParams,
         );
         var res = await http.get(url);
         if (res.statusCode == HttpStatus.ok) {

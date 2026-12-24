@@ -45,7 +45,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Đã sao chép $label'),
-        backgroundColor: ColorUtil.green,
+        backgroundColor: ColorUtil.bangladeshGreen,
         duration: const Duration(seconds: 2),
       ),
     );
@@ -78,7 +78,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
                   ? 'Đã lưu mã QR vào thư viện ảnh'
                   : 'Không thể lưu mã QR',
             ),
-            backgroundColor: isSuccess ? ColorUtil.green : ColorUtil.red,
+            backgroundColor: isSuccess ? ColorUtil.bangladeshGreen : ColorUtil.red,
           ),
         );
       } else {
@@ -212,8 +212,8 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
                             ),
                             label: const Text('Chụp ảnh'),
                             style: OutlinedButton.styleFrom(
-                              foregroundColor: ColorUtil.green,
-                              side: const BorderSide(color: ColorUtil.green),
+                              foregroundColor: ColorUtil.bangladeshGreen,
+                              side: const BorderSide(color: ColorUtil.bangladeshGreen),
                               padding: const EdgeInsets.symmetric(vertical: 11),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
@@ -313,7 +313,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
                               );
                             },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: ColorUtil.green,
+                        backgroundColor: ColorUtil.bangladeshGreen,
                         disabledBackgroundColor: Colors.grey.shade300,
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(
@@ -419,7 +419,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(state.uploadSuccessMessage!),
-                  backgroundColor: ColorUtil.green,
+                  backgroundColor: ColorUtil.bangladeshGreen,
                 ),
               );
             } else if (state.uploadErrorMessage != null) {
@@ -435,7 +435,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
         builder: (context, state) {
           if (state is ReceiptDetailLoading || state is ReceiptDetailInitial) {
             return const Center(
-              child: CircularProgressIndicator(color: ColorUtil.green),
+              child: CircularProgressIndicator(color: ColorUtil.bangladeshGreen),
             );
           }
 
@@ -471,7 +471,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
                         );
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: ColorUtil.green,
+                        backgroundColor: ColorUtil.bangladeshGreen,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -492,7 +492,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
             return Stack(
               children: [
                 RefreshIndicator(
-                  color: ColorUtil.green,
+                  color: ColorUtil.bangladeshGreen,
                   onRefresh: () async {
                     _bloc.add(
                       ReceiptDetailLoadEvent(
@@ -578,7 +578,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
                     ),
                   ),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: ColorUtil.green,
+                    backgroundColor: ColorUtil.bangladeshGreen,
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -767,7 +767,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
                         height: 220,
                         child: Center(
                           child: CircularProgressIndicator(
-                            color: ColorUtil.green,
+                            color: ColorUtil.bangladeshGreen,
                           ),
                         ),
                       );
@@ -934,7 +934,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
     return _buildSectionCard(
       title: 'Khách hàng & Thu hộ',
       icon: Icons.person_outline_rounded,
-      iconColor: ColorUtil.green,
+      iconColor: ColorUtil.bangladeshGreen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1079,7 +1079,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
                     child: const Center(
                       child: CircularProgressIndicator(
                         strokeWidth: 2,
-                        color: ColorUtil.green,
+                        color: ColorUtil.bangladeshGreen,
                       ),
                     ),
                   );
@@ -1126,7 +1126,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
             Row(
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 18, color: iconColor ?? ColorUtil.green),
+                  Icon(icon, size: 18, color: iconColor ?? ColorUtil.bangladeshGreen),
                   const SizedBox(width: 8),
                 ],
                 Expanded(

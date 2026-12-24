@@ -283,7 +283,7 @@ class _OrderManagerScreenState extends State<OrderManagerScreenBySale> {
             title: 'Tổng doanh thu',
             value: (_bloc.totalPriceAll).toInt().toVND(),
             icon: Icons.account_balance_wallet_outlined,
-            color: ColorUtil.green,
+            color: ColorUtil.bangladeshGreen,
           ),
         ),
       ],
@@ -555,7 +555,7 @@ class _OrderManagerScreenState extends State<OrderManagerScreenBySale> {
                       style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: ColorUtil.green,
+                        color: ColorUtil.bangladeshGreen,
                       ),
                     ),
                   ],

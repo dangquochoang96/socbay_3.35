@@ -413,7 +413,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   .toLowerCase()
                                   .contains('thuê')
                               ? const Color(0xFF1D4ED8)
-                              : ColorUtil.green,
+                              : ColorUtil.bangladeshGreen,
                         ),
                       ),
                     ),

@@ -8,11 +8,14 @@ import 'package:socbay/data/model/debt_model.dart';
 import 'package:socbay/utils/auth_http.dart' as http;
 
 class DebtManagementService {
+  static List<DebtPerson>? _cachedKtvList;
+
   const DebtManagementService();
 
   Future<DebtListResponse> fetchDebts({
     String status = 'all',
     String billType = 'all',
+    String orderCategory = 'all',
     String? search,
     String? startDate,
     String? endDate,
@@ -26,6 +29,7 @@ class DebtManagementService {
     final queryParams = <String, String>{
       'status': status,
       'bill_type': billType,
+      'order_category': orderCategory,
       'page': page.toString(),
       'per_page': perPage.toString(),
     };
@@ -227,6 +231,101 @@ class DebtManagementService {
       defaultSuccess: 'Bổ sung thanh toán thành công',
       defaultError: 'Bổ sung thanh toán thất bại',
     );
+  }
+
+  Future<({String message, DebtItem? item})> assignCollector({
+    required String billType,
+    required int id,
+    int? collectorKtvId,
+    String? notes,
+  }) async {
+    final uri = Uri.parse(
+      AppConfig.instance.apiUrl(
+        ApiEndpoints.debtAssignCollector(billType, id),
+      ),
+    );
+    final payload = <String, dynamic>{
+      'collector_ktv_id': collectorKtvId,
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+    };
+    final response = await http.post(
+      uri,
+      headers: {'Content-Type': 'application/json'},
+      body: payload,
+    );
+
+    final isUnassign = collectorKtvId == null || collectorKtvId <= 0;
+    final defaultSuccess = isUnassign
+        ? 'Đã gỡ KTV thu hộ thành công'
+        : 'Đã gán KTV thu hộ thành công';
+    final defaultError = isUnassign
+        ? 'Gỡ KTV thu hộ thất bại'
+        : 'Gán KTV thu hộ thất bại';
+
+    final msg = _handleActionResponse(
+      response.statusCode,
+      response.body,
+      defaultSuccess: defaultSuccess,
+      defaultError: defaultError,
+    );
+
+    DebtItem? updatedItem;
+    try {
+      final decoded = json.decode(response.body);
+      if (decoded is Map && decoded['data'] is Map) {
+        updatedItem = DebtItem.fromJson(
+          Map<String, dynamic>.from(decoded['data'] as Map),
+        );
+      }
+    } catch (_) {}
+
+    return (message: msg, item: updatedItem);
+  }
+
+  Future<List<DebtPerson>> fetchKtvList({bool forceRefresh = false}) async {
+    if (!forceRefresh && _cachedKtvList != null && _cachedKtvList!.isNotEmpty) {
+      return _cachedKtvList!;
+    }
+
+    final url = AppConfig.instance.apiUri(ApiEndpoints.userListAllKtv);
+    final response = await http.get(url);
+
+    if (response.statusCode != HttpStatus.ok) {
+      throw Exception(
+        _extractMessage(
+          response.body,
+          fallback:
+              'Không thể tải danh sách KTV (HTTP ${response.statusCode})',
+        ),
+      );
+    }
+
+    final decoded = json.decode(response.body);
+    List<dynamic> rawList = const [];
+    if (decoded is List) {
+      rawList = decoded;
+    } else if (decoded is Map) {
+      final data = decoded['data'];
+      if (data is List) {
+        rawList = data;
+      } else if (data is Map) {
+        for (final key in ['listStaff', 'ktvs', 'users', 'items', 'data']) {
+          if (data[key] is List) {
+            rawList = data[key] as List;
+            break;
+          }
+        }
+      }
+    }
+
+    final ktvs = rawList
+        .whereType<Map>()
+        .map((e) => DebtPerson.fromJson(Map<String, dynamic>.from(e)))
+        .where((p) => (p.id ?? 0) > 0 && (p.name ?? '').isNotEmpty)
+        .toList();
+
+    _cachedKtvList = ktvs;
+    return ktvs;
   }
 
   String _handleActionResponse(

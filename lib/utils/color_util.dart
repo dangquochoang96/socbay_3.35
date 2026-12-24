@@ -11,7 +11,6 @@ class ColorUtil {
 
   static const Color transparent = Color(0x00ffffff);
 
-  static const Color green = Color(0xff046B50);
   static const Color graniteGray = Color(0xff606060);
   static const Color spanishGray = Color(0xff969696);
   static const Color raisinBlack = Color(0xff221F1F);

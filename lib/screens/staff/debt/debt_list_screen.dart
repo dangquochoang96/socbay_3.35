@@ -152,7 +152,7 @@ class _DebtListScreenState extends State<DebtListScreen> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(state.actionSuccessMessage!),
-                  backgroundColor: ColorUtil.green,
+                  backgroundColor: ColorUtil.bangladeshGreen,
                 ),
               );
             } else if (state.actionErrorMessage != null) {
@@ -168,7 +168,7 @@ class _DebtListScreenState extends State<DebtListScreen> {
         builder: (context, state) {
           if (state is DebtListLoading || state is DebtListInitial) {
             return const Center(
-              child: CircularProgressIndicator(color: ColorUtil.green),
+              child: CircularProgressIndicator(color: ColorUtil.bangladeshGreen),
             );
           }
 
@@ -197,7 +197,7 @@ class _DebtListScreenState extends State<DebtListScreen> {
                     ElevatedButton(
                       onPressed: () => _bloc.add(const DebtListLoadEvent()),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: ColorUtil.green,
+                        backgroundColor: ColorUtil.bangladeshGreen,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -217,7 +217,7 @@ class _DebtListScreenState extends State<DebtListScreen> {
             return Stack(
               children: [
                 RefreshIndicator(
-                  color: ColorUtil.green,
+                  color: ColorUtil.bangladeshGreen,
                   onRefresh: () async {
                     _bloc.add(const DebtListLoadEvent(isRefresh: true));
                   },
@@ -242,6 +242,13 @@ class _DebtListScreenState extends State<DebtListScreen> {
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 16),
                           child: _buildBillTypeFilter(state),
+                        ),
+                      ),
+                      const SliverToBoxAdapter(child: SizedBox(height: 8)),
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 16),
+                          child: _buildOrderCategoryFilter(state),
                         ),
                       ),
                       const SliverToBoxAdapter(child: SizedBox(height: 10)),
@@ -328,7 +335,7 @@ class _DebtListScreenState extends State<DebtListScreen> {
                                 padding: EdgeInsets.all(16),
                                 child: Center(
                                   child: CircularProgressIndicator(
-                                    color: ColorUtil.green,
+                                    color: ColorUtil.bangladeshGreen,
                                   ),
                                 ),
                               );
@@ -658,8 +665,7 @@ class _DebtListScreenState extends State<DebtListScreen> {
                   ),
                 ),
                 GestureDetector(
-                  onTap: () =>
-                      _bloc.add(const DebtListDateRangeChangedEvent()),
+                  onTap: () => _bloc.add(const DebtListDateRangeChangedEvent()),
                   child: const Icon(
                     Icons.close_rounded,
                     size: 16,
@@ -696,7 +702,8 @@ class _DebtListScreenState extends State<DebtListScreen> {
                 _buildSmallChip(
                   label: 'Tất cả',
                   active: state.billType == 'all',
-                  onTap: () => _bloc.add(const DebtListBillTypeChangedEvent('all')),
+                  onTap: () =>
+                      _bloc.add(const DebtListBillTypeChangedEvent('all')),
                 ),
                 const SizedBox(width: 6),
                 _buildSmallChip(
@@ -718,6 +725,54 @@ class _DebtListScreenState extends State<DebtListScreen> {
                   active: state.billType == 'deposit',
                   onTap: () =>
                       _bloc.add(const DebtListBillTypeChangedEvent('deposit')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildOrderCategoryFilter(DebtListLoaded state) {
+    return Row(
+      children: [
+        const Text(
+          'Loại đơn:',
+          style: TextStyle(
+            fontSize: 12,
+            color: ColorUtil.spanishGray,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        const SizedBox(width: 14),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            physics: const BouncingScrollPhysics(),
+            child: Row(
+              children: [
+                _buildSmallChip(
+                  label: 'Tất cả',
+                  active: state.orderCategory == 'all',
+                  onTap: () =>
+                      _bloc.add(const DebtListOrderCategoryChangedEvent('all')),
+                ),
+                const SizedBox(width: 6),
+                _buildSmallChip(
+                  label: 'Đơn thuê',
+                  active: state.orderCategory == 'rent',
+                  onTap: () => _bloc.add(
+                    const DebtListOrderCategoryChangedEvent('rent'),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                _buildSmallChip(
+                  label: 'Đơn dịch vụ',
+                  active: state.orderCategory == 'service',
+                  onTap: () => _bloc.add(
+                    const DebtListOrderCategoryChangedEvent('service'),
+                  ),
                 ),
               ],
             ),
@@ -772,8 +827,7 @@ class _DebtListScreenState extends State<DebtListScreen> {
           for (int i = 0; i < tabs.length; i++) ...[
             if (i > 0) const SizedBox(width: 8),
             GestureDetector(
-              onTap: () =>
-                  _bloc.add(DebtListStatusChangedEvent(tabs[i].$2)),
+              onTap: () => _bloc.add(DebtListStatusChangedEvent(tabs[i].$2)),
               child: Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -843,6 +897,7 @@ class _DebtListScreenState extends State<DebtListScreen> {
     final showQuickApprove = item.canApprove;
     final showQuickSupplement =
         item.canSupplementPayment && item.statusKey != 'pending';
+    final showQuickAssign = item.canShowAssignCollector;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
@@ -902,6 +957,16 @@ class _DebtListScreenState extends State<DebtListScreen> {
                       textColor: const Color(0xFF0369A1),
                       bgColor: const Color(0xFFF0F9FF),
                       icon: Icons.receipt_outlined,
+                    ),
+                  if ((item.orderCategoryLabel ?? '').isNotEmpty)
+                    _buildMetaBadge(
+                      label: item.orderCategoryLabel!,
+                      textColor: item.isRentOrder
+                          ? const Color(0xFF0F766E)
+                          : const Color(0xFF1D4ED8),
+                      bgColor: item.isRentOrder
+                          ? const Color(0xFFF0FDFA)
+                          : const Color(0xFFEFF6FF),
                     ),
                   if (item.isDepositReceipt)
                     _buildMetaBadge(
@@ -975,31 +1040,39 @@ class _DebtListScreenState extends State<DebtListScreen> {
                   ],
                 ),
               ],
-              if (item.sale != null || item.collectorKtv != null) ...[
-                const SizedBox(height: 4),
-                Wrap(
-                  spacing: 12,
-                  runSpacing: 4,
-                  children: [
-                    if ((item.sale?.name ?? '').isNotEmpty)
-                      Text(
-                        'Sale: ${item.sale!.name}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: ColorUtil.spanishGray,
-                        ),
+              const SizedBox(height: 4),
+              Wrap(
+                spacing: 12,
+                runSpacing: 4,
+                children: [
+                  if ((item.sale?.name ?? '').isNotEmpty)
+                    Text(
+                      'Sale: ${item.sale!.name}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: ColorUtil.spanishGray,
                       ),
-                    if ((item.collectorKtv?.name ?? '').isNotEmpty)
-                      Text(
-                        'KTV thu hộ: ${item.collectorKtv!.name}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: Color(0xFF0369A1),
-                        ),
+                    ),
+                  if (item.hasCollectorKtv)
+                    Text(
+                      'KTV thu hộ: ${item.collectorKtv!.name ?? ''}${(item.collectorKtv!.phone ?? '').isNotEmpty ? ' (${item.collectorKtv!.phone})' : ''}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Color(0xFF0369A1),
+                        fontWeight: FontWeight.w500,
                       ),
-                  ],
-                ),
-              ],
+                    )
+                  else
+                    const Text(
+                      'Chưa gán KTV thu hộ',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: ColorUtil.spanishGray,
+                        fontStyle: FontStyle.italic,
+                      ),
+                    ),
+                ],
+              ),
               if (createdAtText.isNotEmpty) ...[
                 const SizedBox(height: 4),
                 Text(
@@ -1031,10 +1104,61 @@ class _DebtListScreenState extends State<DebtListScreen> {
                   ),
                 ],
               ),
-              if (showQuickApprove || showQuickSupplement) ...[
+              if (showQuickApprove ||
+                  showQuickSupplement ||
+                  showQuickAssign) ...[
                 const SizedBox(height: 12),
                 Row(
                   children: [
+                    if (showQuickAssign)
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            showAssignCollectorSheet(
+                              context,
+                              code: item.code,
+                              currentCollector: item.collectorKtv,
+                              onConfirm: (ktvId, notes) {
+                                _bloc.add(
+                                  DebtListAssignCollectorEvent(
+                                    billType: item.billType,
+                                    id: item.id,
+                                    collectorKtvId: ktvId,
+                                    notes: notes,
+                                  ),
+                                );
+                              },
+                            );
+                          },
+                          icon: const Icon(
+                            Icons.person_add_alt_1_outlined,
+                            size: 15,
+                          ),
+                          label: Text(
+                            item.hasCollectorKtv ? 'Đổi KTV' : 'Gán KTV',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFF0369A1),
+                            side: const BorderSide(color: Color(0xFF0369A1)),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 9,
+                              horizontal: 6,
+                            ),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (showQuickAssign &&
+                        (showQuickApprove || showQuickSupplement))
+                      const SizedBox(width: 8),
                     if (showQuickApprove)
                       Expanded(
                         child: ElevatedButton.icon(
@@ -1071,7 +1195,7 @@ class _DebtListScreenState extends State<DebtListScreen> {
                             ),
                           ),
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: ColorUtil.green,
+                            backgroundColor: ColorUtil.bangladeshGreen,
                             elevation: 0,
                             padding: const EdgeInsets.symmetric(vertical: 9),
                             shape: RoundedRectangleBorder(

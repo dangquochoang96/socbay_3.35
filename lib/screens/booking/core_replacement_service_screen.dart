@@ -130,7 +130,8 @@ class _CoreReplacementServiceScreenState
               _buildActionCard(),
               _buildPriceCard(),
               _buildPaymentInfoCard(),
-              if (_bloc.orderDetailModel?.orderFilterCoresModel != null &&
+              if (!_isRentOrder &&
+                  _bloc.orderDetailModel?.orderFilterCoresModel != null &&
                   _bloc.orderDetailModel!.orderFilterCoresModel!.any(
                     (item) => item.replaceDatePromise != "",
                   ))
@@ -155,6 +156,11 @@ class _CoreReplacementServiceScreenState
       floatingActionButton: isCustomer ? _buildFloatingBookingButton() : null,
       bottomNavigationBar: _showBottomSheetFeedback(),
     );
+  }
+
+  bool get _isRentOrder {
+    final type = _bloc.orderDetailModel?.type;
+    return type == '3' || type == '4';
   }
 
   bool get _hasData {
@@ -199,8 +205,8 @@ class _CoreReplacementServiceScreenState
 
     if (status == '1' || payments == null || payments.isEmpty) {
       text = 'Đã thanh toán';
-      textColor = ColorUtil.green;
-      bgColor = ColorUtil.green.withValues(alpha: 0.1);
+      textColor = ColorUtil.bangladeshGreen;
+      bgColor = ColorUtil.bangladeshGreen.withValues(alpha: 0.1);
     } else if (status == '2') {
       text = 'Chờ xác nhận';
       textColor = ColorUtil.brightYellow;
@@ -370,7 +376,7 @@ class _CoreReplacementServiceScreenState
                 openAppSettings();
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: ColorUtil.green,
+                backgroundColor: ColorUtil.bangladeshGreen,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(8),
                 ),
@@ -444,7 +450,7 @@ class _CoreReplacementServiceScreenState
             ScaffoldMessenger.of(context).showSnackBar(
               const SnackBar(
                 content: Text('Lưu mã QR thành công vào thư viện ảnh.'),
-                backgroundColor: ColorUtil.green,
+                backgroundColor: ColorUtil.bangladeshGreen,
               ),
             );
           }
@@ -809,7 +815,7 @@ class _CoreReplacementServiceScreenState
                                     Navigator.of(sheetContext).pop();
                                   },
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: ColorUtil.green,
+                              backgroundColor: ColorUtil.bangladeshGreen,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -897,11 +903,11 @@ class _CoreReplacementServiceScreenState
     return Container(
       height: 40,
       decoration: BoxDecoration(
-        color: ColorUtil.green,
+        color: ColorUtil.bangladeshGreen,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
-            color: ColorUtil.green.withValues(alpha: 0.3),
+            color: ColorUtil.bangladeshGreen.withValues(alpha: 0.3),
             blurRadius: 8,
             offset: const Offset(0, 4),
           ),
@@ -1406,7 +1412,7 @@ class _CoreReplacementServiceScreenState
               ? "Chờ xác nhận"
               : "Chưa thanh toán",
           valueColor: payment.paymentStatus == "1"
-              ? ColorUtil.green
+              ? ColorUtil.bangladeshGreen
               : payment.paymentStatus == "2"
               ? ColorUtil.brightYellow
               : ColorUtil.red,

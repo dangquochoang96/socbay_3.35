@@ -404,7 +404,7 @@ class _KtvCollectionListScreenState extends State<KtvCollectionListScreen>
             summary.waitingApproveCount,
             Colors.orange.shade700,
           ),
-          _buildTabItem('Hoàn tất', summary.completedCount, ColorUtil.green),
+          _buildTabItem('Hoàn tất', summary.completedCount, ColorUtil.bangladeshGreen),
         ],
       ),
     );
@@ -730,7 +730,7 @@ class _KtvCollectionListScreenState extends State<KtvCollectionListScreen>
                         Icon(
                           Icons.account_balance_wallet,
                           size: 11,
-                          color: ColorUtil.green,
+                          color: ColorUtil.bangladeshGreen,
                         ),
                         SizedBox(width: 3),
                         Text(
@@ -738,7 +738,7 @@ class _KtvCollectionListScreenState extends State<KtvCollectionListScreen>
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.bold,
-                            color: ColorUtil.green,
+                            color: ColorUtil.bangladeshGreen,
                           ),
                         ),
                       ],
@@ -925,7 +925,7 @@ class _KtvCollectionListScreenState extends State<KtvCollectionListScreen>
       case 'completed':
         return _StatusBadgeStyle(
           bgColor: Colors.green.shade50,
-          textColor: ColorUtil.green,
+          textColor: ColorUtil.bangladeshGreen,
           fallbackLabel: 'Hoàn tất',
         );
       default:

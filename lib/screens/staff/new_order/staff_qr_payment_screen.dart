@@ -303,7 +303,7 @@ class _StaffOrderQrPaymentScreenState extends State<StaffOrderQrPaymentScreen> {
                           child: ElevatedButton(
                             onPressed: _isLoading ? null : _handleCustomerPaid,
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: ColorUtil.green,
+                              backgroundColor: ColorUtil.bangladeshGreen,
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(14),
@@ -612,7 +612,7 @@ class _StaffOrderQrPaymentScreenState extends State<StaffOrderQrPaymentScreen> {
                           );
                         },
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: ColorUtil.green,
+                          backgroundColor: ColorUtil.bangladeshGreen,
                           padding: const EdgeInsets.symmetric(vertical: 15),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),

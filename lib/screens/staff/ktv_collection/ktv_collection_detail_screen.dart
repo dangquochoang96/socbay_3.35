@@ -125,24 +125,36 @@ class _KtvCollectionDetailScreenState extends State<KtvCollectionDetailScreen> {
           if (state is KtvCollectionConfirmSuccessState) {
             _hasConfirmed = true;
             _confirmedAppStatus = state.result?.appStatus;
-            final isCredited =
-                state.result?.appStatus == 'completed' ||
-                state.result?.isWalletCredited == true;
-            ScaffoldMessenger.of(context).clearSnackBars();
-            ScaffoldMessenger.of(context).showSnackBar(
+            final messenger = ScaffoldMessenger.of(context);
+            messenger.clearSnackBars();
+            final controller = messenger.showSnackBar(
               SnackBar(
-                content: Text(state.message),
-                backgroundColor: ColorUtil.green,
-                duration: const Duration(seconds: 4),
-                action: isCredited
-                    ? SnackBarAction(
-                        label: 'Xem Ví KTV',
-                        textColor: Colors.white,
-                        onPressed: _openWallet,
-                      )
-                    : null,
+                content: Text(
+                  state.message,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 13, color: Colors.white),
+                ),
+                backgroundColor: ColorUtil.bangladeshGreen,
+                behavior: SnackBarBehavior.floating,
+                margin: const EdgeInsets.symmetric(
+                  horizontal: 32,
+                  vertical: 16,
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                duration: const Duration(seconds: 2),
               ),
             );
+            Future.delayed(const Duration(seconds: 2), () {
+              if (mounted) {
+                controller.close();
+              }
+            });
           }
         },
         builder: (context, state) {
@@ -431,21 +443,65 @@ class _KtvCollectionDetailScreenState extends State<KtvCollectionDetailScreen> {
                   ),
                   const SizedBox(height: 8),
                   Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Tổng bill: ${NumberFormatUtil.parseToVND(detail.totalAmount)}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: ColorUtil.raisinBlack,
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Tổng bill',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: ColorUtil.spanishGray,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                NumberFormatUtil.parseToVND(detail.totalAmount),
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: ColorUtil.raisinBlack,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      Text(
-                        'Đã thanh toán: ${NumberFormatUtil.parseToVND(detail.paidAmount)}',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: ColorUtil.green,
-                          fontWeight: FontWeight.w600,
+                      Container(
+                        width: 1,
+                        height: 28,
+                        margin: const EdgeInsets.symmetric(horizontal: 10),
+                        color: ColorUtil.bangladeshGreen.withValues(alpha: 0.2),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            const Text(
+                              'Đã thanh toán',
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                color: ColorUtil.spanishGray,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                NumberFormatUtil.parseToVND(detail.paidAmount),
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  color: ColorUtil.bangladeshGreen,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ],
@@ -574,7 +630,7 @@ class _KtvCollectionDetailScreenState extends State<KtvCollectionDetailScreen> {
                     const Icon(
                       Icons.phone_in_talk,
                       size: 16,
-                      color: ColorUtil.green,
+                      color: ColorUtil.bangladeshGreen,
                     ),
                     const SizedBox(width: 8),
                     Text(
@@ -582,7 +638,7 @@ class _KtvCollectionDetailScreenState extends State<KtvCollectionDetailScreen> {
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: ColorUtil.green,
+                        color: ColorUtil.bangladeshGreen,
                       ),
                     ),
                     const SizedBox(width: 8),
@@ -740,7 +796,7 @@ class _KtvCollectionDetailScreenState extends State<KtvCollectionDetailScreen> {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w600,
-                    color: ColorUtil.green,
+                    color: ColorUtil.bangladeshGreen,
                   ),
                 ),
               ],
@@ -780,7 +836,7 @@ class _KtvCollectionDetailScreenState extends State<KtvCollectionDetailScreen> {
                   const Icon(
                     Icons.account_balance_wallet,
                     size: 18,
-                    color: ColorUtil.green,
+                    color: ColorUtil.bangladeshGreen,
                   ),
                   const SizedBox(width: 8),
                   const Expanded(
@@ -789,7 +845,7 @@ class _KtvCollectionDetailScreenState extends State<KtvCollectionDetailScreen> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: ColorUtil.green,
+                        color: ColorUtil.bangladeshGreen,
                       ),
                     ),
                   ),
@@ -988,7 +1044,7 @@ class _KtvCollectionDetailScreenState extends State<KtvCollectionDetailScreen> {
       case 'completed':
         return _DetailStatusStyle(
           bgColor: Colors.green.shade50,
-          textColor: ColorUtil.green,
+          textColor: ColorUtil.bangladeshGreen,
           fallbackLabel: 'Hoàn tất',
         );
       default:
@@ -1024,7 +1080,7 @@ class _KtvQrPaymentDialog extends StatelessWidget {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Đã sao chép $label'),
-        backgroundColor: ColorUtil.green,
+        backgroundColor: ColorUtil.bangladeshGreen,
         duration: const Duration(seconds: 2),
       ),
     );

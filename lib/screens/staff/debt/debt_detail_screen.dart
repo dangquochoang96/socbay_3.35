@@ -42,7 +42,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Đã sao chép $label'),
-        backgroundColor: ColorUtil.green,
+        backgroundColor: ColorUtil.bangladeshGreen,
         duration: const Duration(seconds: 2),
       ),
     );
@@ -135,7 +135,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
               ScaffoldMessenger.of(context).showSnackBar(
                 SnackBar(
                   content: Text(state.successMessage!),
-                  backgroundColor: ColorUtil.green,
+                  backgroundColor: ColorUtil.bangladeshGreen,
                 ),
               );
             } else if (state.errorMessage != null) {
@@ -151,7 +151,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
         builder: (context, state) {
           if (state is DebtDetailLoading || state is DebtDetailInitial) {
             return const Center(
-              child: CircularProgressIndicator(color: ColorUtil.green),
+              child: CircularProgressIndicator(color: ColorUtil.bangladeshGreen),
             );
           }
 
@@ -187,7 +187,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                         );
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: ColorUtil.green,
+                        backgroundColor: ColorUtil.bangladeshGreen,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(10),
                         ),
@@ -208,7 +208,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
             return Stack(
               children: [
                 RefreshIndicator(
-                  color: ColorUtil.green,
+                  color: ColorUtil.bangladeshGreen,
                   onRefresh: () async {
                     _bloc.add(
                       DebtDetailLoadEvent(
@@ -233,6 +233,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                         if (detail.customer != null ||
                             detail.sale != null ||
                             detail.collectorKtv != null ||
+                            detail.canShowAssignCollector ||
                             detail.batch != null) ...[
                           _buildPeopleCard(detail),
                           const SizedBox(height: 12),
@@ -369,7 +370,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                           ),
                         ),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: ColorUtil.green,
+                          backgroundColor: ColorUtil.bangladeshGreen,
                           padding: const EdgeInsets.symmetric(vertical: 13),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -433,13 +434,24 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                   const Color(0xFF0369A1),
                   const Color(0xFFF0F9FF),
                 ),
+              if ((detail.orderCategoryLabel ?? '').isNotEmpty)
+                _buildTag(
+                  detail.orderCategoryLabel!,
+                  detail.isRentOrder
+                      ? const Color(0xFF0F766E)
+                      : const Color(0xFF1D4ED8),
+                  detail.isRentOrder
+                      ? const Color(0xFFF0FDFA)
+                      : const Color(0xFFEFF6FF),
+                ),
               if (detail.isDepositReceipt)
                 _buildTag(
                   'Đặt cọc',
                   const Color(0xFFB45309),
                   const Color(0xFFFEF3C7),
                 ),
-              if (detail.isRentPayment)
+              if (detail.isRentPayment &&
+                  (detail.orderCategoryLabel ?? '').isEmpty)
                 _buildTag(
                   'Tiền thuê máy',
                   const Color(0xFF0F766E),
@@ -515,7 +527,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
             _buildInfoRow('Phương thức', detail.methodLabel!),
           if (detail.orderId != null)
             _buildInfoRow('Mã đơn hàng', '#${detail.orderId}'),
-          if (periodText.isNotEmpty)
+          if (detail.shouldShowBillingPeriod && periodText.isNotEmpty)
             _buildInfoRow(
               'Kỳ thanh toán',
               detail.billingCycle != null
@@ -616,7 +628,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
     return _buildSectionCard(
       title: 'Khách hàng, Sale & KTV thu hộ',
       icon: Icons.people_outline_rounded,
-      iconColor: ColorUtil.green,
+      iconColor: ColorUtil.bangladeshGreen,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -636,20 +648,65 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
             if ((detail.sale!.phone ?? '').isNotEmpty)
               _buildPhoneRow('SĐT Sale', detail.sale!.phone!),
           ],
-          if (detail.collectorKtv != null) ...[
-            if (detail.customer != null || detail.sale != null)
-              const Divider(color: Color(0xFFF1F5F9), height: 18),
+          if (detail.customer != null || detail.sale != null)
+            const Divider(color: Color(0xFFF1F5F9), height: 18),
+          if (detail.hasCollectorKtv) ...[
             if ((detail.collectorKtv!.name ?? '').isNotEmpty)
               _buildInfoRow('KTV thu hộ', detail.collectorKtv!.name!),
             if ((detail.collectorKtv!.phone ?? '').isNotEmpty)
               _buildPhoneRow('SĐT KTV', detail.collectorKtv!.phone!),
             if (detail.ktvCollectionMethodLabel.isNotEmpty)
-              _buildInfoRow('Hình thức KTV thu', detail.ktvCollectionMethodLabel),
+              _buildInfoRow(
+                'Hình thức KTV thu',
+                detail.ktvCollectionMethodLabel,
+              ),
             if ((detail.ktvCollectedAt ?? '').isNotEmpty)
               _buildInfoRow(
                 'Thời gian KTV thu',
                 _formatDateTime(detail.ktvCollectedAt),
               ),
+          ] else
+            _buildInfoRow('KTV thu hộ', 'Chưa gán KTV thu hộ'),
+          if (detail.canShowAssignCollector) ...[
+            const SizedBox(height: 10),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  showAssignCollectorSheet(
+                    context,
+                    code: detail.code,
+                    currentCollector: detail.collectorKtv,
+                    onConfirm: (ktvId, notes) {
+                      _bloc.add(
+                        DebtDetailAssignCollectorEvent(
+                          collectorKtvId: ktvId,
+                          notes: notes,
+                        ),
+                      );
+                    },
+                  );
+                },
+                icon: const Icon(Icons.person_add_alt_1_outlined, size: 17),
+                label: Text(
+                  detail.hasCollectorKtv
+                      ? 'Đổi / Gỡ KTV thu hộ'
+                      : 'Gán KTV thu hộ',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13.5,
+                  ),
+                ),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF0369A1),
+                  side: const BorderSide(color: Color(0xFF0369A1)),
+                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
           ],
           if (detail.batch != null) ...[
             const Divider(color: Color(0xFFF1F5F9), height: 18),
@@ -724,13 +781,23 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                 const Color(0xFF475569),
                 const Color(0xFFF1F5F9),
               ),
+            if ((sub.orderCategoryLabel ?? '').isNotEmpty)
+              _buildTag(
+                sub.orderCategoryLabel!,
+                sub.orderCategory == 'rent'
+                    ? const Color(0xFF0F766E)
+                    : const Color(0xFF1D4ED8),
+                sub.orderCategory == 'rent'
+                    ? const Color(0xFFF0FDFA)
+                    : const Color(0xFFEFF6FF),
+              ),
             if (sub.isDeposit)
               _buildTag(
                 'Đặt cọc',
                 const Color(0xFFB45309),
                 const Color(0xFFFEF3C7),
               ),
-            if (sub.isRentPayment)
+            if (sub.isRentPayment && sub.shouldShowBillingPeriod)
               _buildTag(
                 sub.billingCycle != null
                     ? 'Thuê ${sub.billingCycle} tháng'
@@ -740,7 +807,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
               ),
           ],
         ),
-        if (periodText.isNotEmpty) ...[
+        if (sub.shouldShowBillingPeriod && periodText.isNotEmpty) ...[
           const SizedBox(height: 6),
           Text(
             'Kỳ: $periodText',
@@ -906,7 +973,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
             Row(
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 18, color: iconColor ?? ColorUtil.green),
+                  Icon(icon, size: 18, color: iconColor ?? ColorUtil.bangladeshGreen),
                   const SizedBox(width: 8),
                 ],
                 Expanded(

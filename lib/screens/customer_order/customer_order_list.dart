@@ -150,7 +150,7 @@ class _CustomerOrderListScreenState extends State<CustomerOrderListScreen> {
           if (state is CustomerOrderPaymentLoading ||
               state is CustomerOrderPaymentInitial) {
             return const Center(
-              child: CircularProgressIndicator(color: ColorUtil.green),
+              child: CircularProgressIndicator(color: ColorUtil.bangladeshGreen),
             );
           }
 
@@ -181,7 +181,7 @@ class _CustomerOrderListScreenState extends State<CustomerOrderListScreen> {
                         _bloc.add(const CustomerOrderPaymentStartEvent());
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: ColorUtil.green,
+                        backgroundColor: ColorUtil.bangladeshGreen,
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(8),
                         ),
@@ -199,7 +199,7 @@ class _CustomerOrderListScreenState extends State<CustomerOrderListScreen> {
 
           if (state is CustomerOrderPaymentLoaded) {
             return RefreshIndicator(
-              color: ColorUtil.green,
+              color: ColorUtil.bangladeshGreen,
               onRefresh: () async {
                 _bloc.add(
                   const CustomerOrderPaymentStartEvent(isRefresh: true),
@@ -321,7 +321,7 @@ class _CustomerOrderListScreenState extends State<CustomerOrderListScreen> {
                             padding: EdgeInsets.all(16.0),
                             child: Center(
                               child: CircularProgressIndicator(
-                                color: ColorUtil.green,
+                                color: ColorUtil.bangladeshGreen,
                               ),
                             ),
                           );

@@ -57,16 +57,19 @@ List<String> _debtParseStringList(dynamic value) {
 class DebtPermissions {
   final bool canApprove;
   final bool canSupplementPayment;
+  final bool canAssignCollector;
 
   const DebtPermissions({
     this.canApprove = false,
     this.canSupplementPayment = false,
+    this.canAssignCollector = false,
   });
 
   factory DebtPermissions.fromJson(Map<String, dynamic> json) {
     return DebtPermissions(
       canApprove: _debtParseBool(json['can_approve']),
       canSupplementPayment: _debtParseBool(json['can_supplement_payment']),
+      canAssignCollector: _debtParseBool(json['can_assign_collector']),
     );
   }
 }
@@ -159,6 +162,9 @@ class DebtPerson {
 class DebtSubItem {
   final int? orderPaymentId;
   final int? orderId;
+  final int? orderType;
+  final String? orderCategory;
+  final String? orderCategoryLabel;
   final String? invoiceCode;
   final bool isRentPayment;
   final bool isDeposit;
@@ -175,6 +181,9 @@ class DebtSubItem {
   const DebtSubItem({
     this.orderPaymentId,
     this.orderId,
+    this.orderType,
+    this.orderCategory,
+    this.orderCategoryLabel,
     this.invoiceCode,
     this.isRentPayment = false,
     this.isDeposit = false,
@@ -189,10 +198,23 @@ class DebtSubItem {
     this.statusLabel = '',
   });
 
+  bool get isServiceOrder => orderCategory == 'service';
+
+  bool get shouldShowBillingPeriod =>
+      !isServiceOrder &&
+      (billingCycle != null ||
+          (periodStart ?? '').isNotEmpty ||
+          (periodEnd ?? '').isNotEmpty);
+
   factory DebtSubItem.fromJson(Map<String, dynamic> json) {
     return DebtSubItem(
       orderPaymentId: _debtParseNullableInt(json['order_payment_id']),
       orderId: _debtParseNullableInt(json['order_id']),
+      orderType: _debtParseNullableInt(json['order_type']),
+      orderCategory: _debtParseNullableString(json['order_category']),
+      orderCategoryLabel: _debtParseNullableString(
+        json['order_category_label'],
+      ),
       invoiceCode: _debtParseNullableString(json['invoice_code']),
       isRentPayment: _debtParseBool(json['is_rent_payment']),
       isDeposit: _debtParseBool(json['is_deposit']),
@@ -351,6 +373,9 @@ class DebtItem {
   final String title;
   final String? scope;
   final int? orderId;
+  final int? orderType;
+  final String? orderCategory;
+  final String? orderCategoryLabel;
   final bool isRentPayment;
   final bool isDeposit;
   final DebtPerson? customer;
@@ -369,6 +394,7 @@ class DebtItem {
   final String statusLabel;
   final bool canApprove;
   final bool canSupplementPayment;
+  final bool canAssignCollector;
   final int? billingCycle;
   final String? periodStart;
   final String? periodEnd;
@@ -386,6 +412,9 @@ class DebtItem {
     required this.title,
     this.scope,
     this.orderId,
+    this.orderType,
+    this.orderCategory,
+    this.orderCategoryLabel,
     this.isRentPayment = false,
     this.isDeposit = false,
     this.customer,
@@ -404,6 +433,7 @@ class DebtItem {
     this.statusLabel = '',
     this.canApprove = false,
     this.canSupplementPayment = false,
+    this.canAssignCollector = false,
     this.billingCycle,
     this.periodStart,
     this.periodEnd,
@@ -417,6 +447,18 @@ class DebtItem {
 
   bool get isBatch => billType == 'batch';
   bool get isPayment => billType == 'payment';
+  bool get isServiceOrder => orderCategory == 'service';
+  bool get isRentOrder => orderCategory == 'rent';
+  bool get hasCollectorKtv =>
+      collectorKtv != null &&
+      ((collectorKtv!.id ?? 0) > 0 || (collectorKtv!.name ?? '').isNotEmpty);
+  bool get canShowAssignCollector =>
+      canAssignCollector && (statusKey == 'unpaid' || statusKey == 'partial');
+  bool get shouldShowBillingPeriod =>
+      !isServiceOrder &&
+      (billingCycle != null ||
+          (periodStart ?? '').isNotEmpty ||
+          (periodEnd ?? '').isNotEmpty);
   bool get isDepositReceipt =>
       isDeposit || code.trim().toUpperCase().startsWith('COC');
 
@@ -441,6 +483,11 @@ class DebtItem {
       title: _debtParseNullableString(json['title']) ?? 'Phiếu công nợ',
       scope: _debtParseNullableString(json['scope']),
       orderId: _debtParseNullableInt(json['order_id']),
+      orderType: _debtParseNullableInt(json['order_type']),
+      orderCategory: _debtParseNullableString(json['order_category']),
+      orderCategoryLabel: _debtParseNullableString(
+        json['order_category_label'],
+      ),
       isRentPayment: _debtParseBool(json['is_rent_payment']),
       isDeposit: _debtParseBool(json['is_deposit']),
       customer: customerRaw is Map
@@ -465,6 +512,7 @@ class DebtItem {
       statusLabel: _debtParseNullableString(json['status_label']) ?? '',
       canApprove: _debtParseBool(json['can_approve']),
       canSupplementPayment: _debtParseBool(json['can_supplement_payment']),
+      canAssignCollector: _debtParseBool(json['can_assign_collector']),
       billingCycle: _debtParseNullableInt(json['billing_cycle']),
       periodStart: _debtParseNullableString(json['period_start']),
       periodEnd: _debtParseNullableString(json['period_end']),
@@ -494,6 +542,9 @@ class DebtDetail extends DebtItem {
     required super.title,
     super.scope,
     super.orderId,
+    super.orderType,
+    super.orderCategory,
+    super.orderCategoryLabel,
     super.isRentPayment,
     super.isDeposit,
     super.customer,
@@ -512,6 +563,7 @@ class DebtDetail extends DebtItem {
     super.statusLabel,
     super.canApprove,
     super.canSupplementPayment,
+    super.canAssignCollector,
     super.billingCycle,
     super.periodStart,
     super.periodEnd,
@@ -551,6 +603,9 @@ class DebtDetail extends DebtItem {
       title: base.title,
       scope: base.scope,
       orderId: base.orderId,
+      orderType: base.orderType,
+      orderCategory: base.orderCategory,
+      orderCategoryLabel: base.orderCategoryLabel,
       isRentPayment: base.isRentPayment,
       isDeposit: base.isDeposit,
       customer: base.customer,
@@ -569,6 +624,7 @@ class DebtDetail extends DebtItem {
       statusLabel: base.statusLabel,
       canApprove: base.canApprove,
       canSupplementPayment: base.canSupplementPayment,
+      canAssignCollector: base.canAssignCollector,
       billingCycle: base.billingCycle,
       periodStart: base.periodStart,
       periodEnd: base.periodEnd,

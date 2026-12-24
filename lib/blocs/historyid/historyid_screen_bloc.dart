@@ -19,6 +19,7 @@ class HistoryidScreenBloc
   final ApiRepository apiRepository;
   List<TaskModel> lstBooking = [];
   List<OrderModel> lstMachine = [];
+  String productSearch = '';
   bool isLoading = false;
   HistoryidScreenBloc({required this.apiRepository})
     : super(HistoryidScreenInitialState()) {
@@ -62,9 +63,16 @@ class HistoryidScreenBloc
         LoggerUtil.log(exception.toString());
       }
     } else {
+      if (event.search != null) {
+        productSearch = event.search!.trim();
+      }
       try {
+        final queryParams = productSearch.isNotEmpty
+            ? {'search': productSearch}
+            : null;
         var url = AppConfig.instance.apiUri(
           ApiEndpoints.userProducts(App.instance.userApp?.id.toString()),
+          queryParams,
         );
         var res = await http.get(url);
         if (res.statusCode == HttpStatus.ok) {

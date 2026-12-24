@@ -145,9 +145,8 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
-                color: _bloc.order.orderTypeLabel!
-                        .toLowerCase()
-                        .contains('thuê')
+                color:
+                    _bloc.order.orderTypeLabel!.toLowerCase().contains('thuê')
                     ? const Color(0xFFEFF6FF)
                     : const Color(0xFFECFDF5),
                 borderRadius: BorderRadius.circular(999),
@@ -157,11 +156,10 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
                 style: TextStyle(
                   fontSize: 12.5,
                   fontWeight: FontWeight.bold,
-                  color: _bloc.order.orderTypeLabel!
-                          .toLowerCase()
-                          .contains('thuê')
+                  color:
+                      _bloc.order.orderTypeLabel!.toLowerCase().contains('thuê')
                       ? const Color(0xFF1D4ED8)
-                      : ColorUtil.green,
+                      : ColorUtil.bangladeshGreen,
                 ),
               ),
             ),
@@ -693,7 +691,7 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
               orderTypeLabel,
               valueColor: orderTypeLabel.toLowerCase().contains('thuê')
                   ? const Color(0xFF1D4ED8)
-                  : ColorUtil.green,
+                  : ColorUtil.bangladeshGreen,
               isBold: true,
             ),
           _buildInfoRow("Số cấp lọc", _bloc.order.filterCoreLevel ?? "0"),
@@ -738,57 +736,445 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
     );
   }
 
+  String _formatRentDate(String? raw) {
+    if (raw == null || raw.trim().isEmpty || raw.contains('-0001')) {
+      return 'Chưa cập nhật';
+    }
+    final parsed = DateTime.tryParse(raw.trim());
+    if (parsed == null) return raw.trim();
+    return DateFormat('dd/MM/yyyy').format(parsed);
+  }
+
+  String _formatRentMoney(String? raw) {
+    final val = double.tryParse(raw?.trim() ?? '') ?? 0;
+    return val.round().toVND();
+  }
+
+  (String, Color, Color) _rentStatusStyle(String? status) {
+    switch (status?.trim()) {
+      case '1':
+        return ('Đang thuê', const Color(0xFF15803D), const Color(0xFFDCFCE7));
+      case '2':
+        return (
+          'Đã kết thúc',
+          const Color(0xFF475569),
+          const Color(0xFFE2E8F0),
+        );
+      case '0':
+        return (
+          'Chờ kích hoạt',
+          const Color(0xFFB45309),
+          const Color(0xFFFEF3C7),
+        );
+      default:
+        return (
+          'Hợp đồng thuê',
+          const Color(0xFF1D4ED8),
+          const Color(0xFFDBEAFE),
+        );
+    }
+  }
+
   Widget _buildOrderRentItem(OrderRent orderRent) {
+    final statusStyle = _rentStatusStyle(orderRent.rentStatus);
+    final double debtVal = double.tryParse(orderRent.dept?.trim() ?? '') ?? 0;
+    final int? maintainMonths = int.tryParse(
+      orderRent.maintenanceCycleMonths?.trim() ?? '',
+    );
+    final int? billingMonths = int.tryParse(
+      orderRent.billingCycleMonths?.trim() ?? '',
+    );
+    final String rentalPeriodText =
+        (orderRent.rentalPeriod ?? '').trim().isNotEmpty
+        ? '${orderRent.rentalPeriod!.trim()} tháng'
+        : 'Chưa cập nhật';
+    final String nextBillingText = _formatRentDate(orderRent.nextBillingDate);
+    final String paymentDateText = _formatRentDate(orderRent.paymentDate);
+    final bool hasPaymentDate =
+        (orderRent.paymentDate ?? '').trim().isNotEmpty &&
+        paymentDateText != 'Chưa cập nhật';
+    final bool hasNextBillingDate =
+        (orderRent.nextBillingDate ?? '').trim().isNotEmpty &&
+        nextBillingText != 'Chưa cập nhật';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        // Header: Mã đơn & Trạng thái
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: ColorUtil.bangladeshGreen.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(8),
+              ),
+              child: Text(
+                "Đơn thuê #${orderRent.orderId ?? orderRent.id ?? ''}",
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: ColorUtil.bangladeshGreen,
+                ),
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: statusStyle.$3,
+                borderRadius: BorderRadius.circular(100),
+              ),
+              child: Text(
+                statusStyle.$1,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.bold,
+                  color: statusStyle.$2,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // Thời hạn thuê (Bắt đầu -> Kết thúc)
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-            color: ColorUtil.red.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(8),
+            color: const Color(0xFFF8FAFC),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
           ),
-          child: Text(
-            "Mã đơn: ${orderRent.id}",
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.bold,
-              color: ColorUtil.red,
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      "Ngày bắt đầu",
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: ColorUtil.spanishGray,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _formatRentDate(orderRent.rentalDate),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: ColorUtil.raisinBlack,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: const Color(0xFFCBD5E1)),
+                ),
+                child: Text(
+                  rentalPeriodText,
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: Color(0xFF334155),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    const Text(
+                      "Ngày kết thúc",
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: ColorUtil.spanishGray,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _formatRentDate(orderRent.rentalEndDate),
+                      style: const TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.bold,
+                        color: ColorUtil.raisinBlack,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+
+        // Chu kỳ bảo dưỡng & Chu kỳ thanh toán
+        Row(
+          children: [
+            Expanded(
+              child: _buildRentCycleBox(
+                icon: Icons.build_circle_outlined,
+                iconColor: const Color(0xFF0F766E),
+                bgColor: const Color(0xFFF0FDFA),
+                borderColor: const Color(0xFF99F6E4),
+                label: "Chu kỳ bảo dưỡng",
+                value: maintainMonths != null && maintainMonths > 0
+                    ? "$maintainMonths tháng / lần"
+                    : "Chưa cập nhật",
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: _buildRentCycleBox(
+                icon: Icons.event_repeat_rounded,
+                iconColor: const Color(0xFF2563EB),
+                bgColor: const Color(0xFFEFF6FF),
+                borderColor: const Color(0xFFBFDBFE),
+                label: "Chu kỳ thanh toán",
+                value: billingMonths != null && billingMonths > 0
+                    ? "$billingMonths tháng / lần"
+                    : "Chưa cập nhật",
+              ),
+            ),
+          ],
+        ),
+
+        // Lịch thanh toán kỳ hiện tại & tiếp theo
+        if (hasNextBillingDate || hasPaymentDate) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFFFBEB),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFFDE68A)),
+            ),
+            child: Column(
+              children: [
+                if (hasNextBillingDate)
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.calendar_month_rounded,
+                        size: 16,
+                        color: Color(0xFFD97706),
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          "Ngày thanh toán tiếp theo",
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF92400E),
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        nextBillingText,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.bold,
+                          color: Color(0xFFB45309),
+                        ),
+                      ),
+                    ],
+                  ),
+                if (hasNextBillingDate &&
+                    hasPaymentDate &&
+                    paymentDateText != nextBillingText) ...[
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 6),
+                    child: Divider(color: Color(0xFFFDE68A), height: 1),
+                  ),
+                ],
+                if (hasPaymentDate && paymentDateText != nextBillingText)
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.schedule_rounded,
+                        size: 16,
+                        color: Color(0xFF92400E),
+                      ),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          "Ngày đến hạn kỳ hiện tại",
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF92400E),
+                          ),
+                        ),
+                      ),
+                      Text(
+                        paymentDateText,
+                        style: const TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF78350F),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
             ),
           ),
-        ),
-        _buildInfoRow("Ngày thuê", orderRent.rentalDate ?? ""),
-        _buildInfoRow("Ngày kết thúc", orderRent.rentalEndDate ?? ""),
-        _buildInfoRow("Thời hạn thuê", orderRent.rentalPeriod ?? "0"),
+        ],
+        const SizedBox(height: 12),
+
+        // Thông tin chi phí thuê
         _buildInfoRow(
-          "Tiền thuê/tháng",
-          orderRent.monthlyRent != null
-              ? "${NumberFormat("#,##0", "en_US").format(int.parse(orderRent.monthlyRent!))} VND"
-              : "0 VND",
-        ),
-        _buildInfoRow(
-          "Tiền cọc",
-          orderRent.deposits != null
-              ? "${NumberFormat("#,##0", "en_US").format(int.parse(orderRent.deposits!))} VND"
-              : "0 VND",
-        ),
-        _buildInfoRow(
-          "Đã thanh toán",
-          orderRent.amountPaid != null
-              ? "${NumberFormat("#,##0", "en_US").format(int.parse(orderRent.amountPaid!))} VND"
-              : "0 VND",
-          valueColor: ColorUtil.bangladeshGreen,
-        ),
-        _buildInfoRow(
-          "Công nợ",
-          orderRent.dept != null
-              ? "${NumberFormat("#,##0", "en_US").format(int.parse(orderRent.dept!))} VND"
-              : "0 VND",
-          valueColor: ColorUtil.red,
+          "Tiền thuê / tháng",
+          _formatRentMoney(orderRent.monthlyRent),
           isBold: true,
         ),
+        _buildInfoRow("Tiền cọc", _formatRentMoney(orderRent.deposits)),
+        if (orderRent.hasVat == '1' && (orderRent.vat ?? '').isNotEmpty)
+          _buildInfoRow("Thuế VAT", "${orderRent.vat}%"),
+        const SizedBox(height: 8),
+
+        // Tổng kết Đã thanh toán & Công nợ
+        Row(
+          children: [
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF0FDF4),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFBBF7D0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      "Đã thanh toán",
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: Color(0xFF15803D),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _formatRentMoney(orderRent.amountPaid),
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF166534),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                decoration: BoxDecoration(
+                  color: debtVal > 0
+                      ? const Color(0xFFFEF2F2)
+                      : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: debtVal > 0
+                        ? const Color(0xFFFECACA)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      "Công nợ",
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        color: debtVal > 0
+                            ? const Color(0xFFB91C1C)
+                            : ColorUtil.spanishGray,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      _formatRentMoney(orderRent.dept),
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: debtVal > 0
+                            ? ColorUtil.red
+                            : ColorUtil.raisinBlack,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ],
+    );
+  }
+
+  Widget _buildRentCycleBox({
+    required IconData icon,
+    required Color iconColor,
+    required Color bgColor,
+    required Color borderColor,
+    required String label,
+    required String value,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: bgColor,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(icon, size: 15, color: iconColor),
+              const SizedBox(width: 5),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    color: iconColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 5),
+          Text(
+            value,
+            style: const TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.bold,
+              color: ColorUtil.raisinBlack,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

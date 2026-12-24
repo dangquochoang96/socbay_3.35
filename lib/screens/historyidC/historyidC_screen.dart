@@ -35,6 +35,9 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
   late HistoryidCScreenBloc _bloc;
   late TabController _tabHistoryController;
   late TextEditingController _feedbackController;
+  final TextEditingController _productSearchController =
+      TextEditingController();
+  Timer? _searchDebounce;
   List<TaskModel> userHistory = [];
 
   @override
@@ -58,10 +61,22 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
+    _productSearchController.dispose();
     _feedbackController.dispose();
     _tabHistoryController.dispose();
     _bloc.close();
     super.dispose();
+  }
+
+  void _onProductSearchChanged(String value) {
+    setState(() {});
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 400), () {
+      if (mounted) {
+        _bloc.add(HistoryidCScreenTabPressEvent(1, search: value));
+      }
+    });
   }
 
   @override
@@ -171,14 +186,84 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
   }
 
   Widget _buildProductsHistory() {
-    if (_bloc.lstMachine.isEmpty) {
-      return const Text('Khách hàng chưa thay lõi');
-    }
-    return ListView.separated(
-      // reverse: true,
-      itemBuilder: _buildItemMachineInUse,
-      separatorBuilder: separatorBuilder,
-      itemCount: _bloc.lstMachine.length,
+    final hasSearch = _productSearchController.text.trim().isNotEmpty;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Container(
+            height: 44,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: TextField(
+              controller: _productSearchController,
+              onChanged: _onProductSearchChanged,
+              textInputAction: TextInputAction.search,
+              onSubmitted: (value) {
+                _searchDebounce?.cancel();
+                _bloc.add(HistoryidCScreenTabPressEvent(1, search: value));
+              },
+              style: const TextStyle(
+                fontSize: 13.5,
+                color: ColorUtil.raisinBlack,
+              ),
+              decoration: InputDecoration(
+                hintText: 'Tìm tên máy, vị trí lắp đặt, model, mã máy...',
+                hintStyle: const TextStyle(
+                  color: ColorUtil.spanishGray,
+                  fontSize: 13,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search_rounded,
+                  color: ColorUtil.spanishGray,
+                  size: 20,
+                ),
+                suffixIcon: _productSearchController.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(
+                          Icons.close_rounded,
+                          size: 18,
+                          color: ColorUtil.spanishGray,
+                        ),
+                        onPressed: () {
+                          _searchDebounce?.cancel();
+                          _productSearchController.clear();
+                          setState(() {});
+                          _bloc.add(
+                            HistoryidCScreenTabPressEvent(1, search: ''),
+                          );
+                        },
+                      )
+                    : null,
+                border: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(vertical: 11),
+              ),
+            ),
+          ),
+        ),
+        Expanded(
+          child: _bloc.lstMachine.isEmpty
+              ? Center(
+                  child: Text(
+                    hasSearch
+                        ? 'Không tìm thấy sản phẩm phù hợp'
+                        : 'Khách hàng chưa thay lõi',
+                    style: const TextStyle(
+                      color: ColorUtil.spanishGray,
+                      fontSize: 14,
+                    ),
+                  ),
+                )
+              : ListView.separated(
+                  itemBuilder: _buildItemMachineInUse,
+                  separatorBuilder: separatorBuilder,
+                  itemCount: _bloc.lstMachine.length,
+                ),
+        ),
+      ],
     );
   }
 
@@ -537,7 +622,7 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
                                                   .toLowerCase()
                                                   .contains('thuê')
                                               ? const Color(0xFF1D4ED8)
-                                              : ColorUtil.green,
+                                              : ColorUtil.bangladeshGreen,
                                           decorationThickness: 1,
                                           fontSize: 13,
                                         ),

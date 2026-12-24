@@ -6,6 +6,8 @@ import 'package:flutter_format_money_vietnam/flutter_format_money_vietnam.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:intl/intl.dart';
 import 'package:socbay/config/app_config.dart';
+import 'package:socbay/data/model/debt_model.dart';
+import 'package:socbay/services/debt_management_service.dart';
 import 'package:socbay/utils/color_util.dart';
 
 final NumberFormat _vndInputFormat = NumberFormat('#,###', 'vi_VN');
@@ -171,7 +173,7 @@ void showApproveDebtSheet(
                 style: const TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w600,
-                  color: ColorUtil.green,
+                  color: ColorUtil.bangladeshGreen,
                 ),
               ),
               const SizedBox(height: 16),
@@ -250,7 +252,7 @@ void showApproveDebtSheet(
                                         child: const Center(
                                           child: CircularProgressIndicator(
                                             strokeWidth: 2,
-                                            color: ColorUtil.green,
+                                            color: ColorUtil.bangladeshGreen,
                                           ),
                                         ),
                                       );
@@ -327,7 +329,7 @@ void showApproveDebtSheet(
                   ),
                 ),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: ColorUtil.green,
+                  backgroundColor: ColorUtil.bangladeshGreen,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(14),
@@ -520,7 +522,7 @@ void showSupplementPaymentSheet(
                     child: SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
-                      activeThumbColor: ColorUtil.green,
+                      activeThumbColor: ColorUtil.bangladeshGreen,
                       title: const Text(
                         'Xác nhận thanh toán ngay',
                         style: TextStyle(
@@ -602,8 +604,8 @@ void showSupplementPaymentSheet(
                           icon: const Icon(Icons.camera_alt_outlined, size: 18),
                           label: const Text('Chụp ảnh'),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: ColorUtil.green,
-                            side: const BorderSide(color: ColorUtil.green),
+                            foregroundColor: ColorUtil.bangladeshGreen,
+                            side: const BorderSide(color: ColorUtil.bangladeshGreen),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -770,4 +772,417 @@ Widget _buildSelectedImagesRow(
       },
     ),
   );
+}
+
+void showAssignCollectorSheet(
+  BuildContext context, {
+  required String code,
+  DebtPerson? currentCollector,
+  required void Function(int? collectorKtvId, String notes) onConfirm,
+}) {
+  showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    backgroundColor: Colors.transparent,
+    builder: (sheetContext) => _AssignCollectorSheetContent(
+      code: code,
+      currentCollector: currentCollector,
+      onConfirm: (ktvId, notes) {
+        Navigator.pop(sheetContext);
+        onConfirm(ktvId, notes);
+      },
+    ),
+  );
+}
+
+class _AssignCollectorSheetContent extends StatefulWidget {
+  final String code;
+  final DebtPerson? currentCollector;
+  final void Function(int? collectorKtvId, String notes) onConfirm;
+
+  const _AssignCollectorSheetContent({
+    required this.code,
+    this.currentCollector,
+    required this.onConfirm,
+  });
+
+  @override
+  State<_AssignCollectorSheetContent> createState() =>
+      _AssignCollectorSheetContentState();
+}
+
+class _AssignCollectorSheetContentState
+    extends State<_AssignCollectorSheetContent> {
+  final DebtManagementService _service = const DebtManagementService();
+  final TextEditingController _searchController = TextEditingController();
+  final TextEditingController _notesController = TextEditingController();
+
+  List<DebtPerson> _allKtvs = [];
+  bool _isLoading = true;
+  String? _error;
+  int? _selectedKtvId;
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedKtvId = widget.currentCollector?.id;
+    _loadKtvs();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    _notesController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadKtvs({bool forceRefresh = false}) async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+    try {
+      final list = await _service.fetchKtvList(forceRefresh: forceRefresh);
+      if (!mounted) return;
+      setState(() {
+        _allKtvs = list;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = e.toString().replaceFirst('Exception: ', '');
+        _isLoading = false;
+      });
+    }
+  }
+
+  List<DebtPerson> get _filteredKtvs {
+    final query = _searchController.text.trim().toLowerCase();
+    if (query.isEmpty) return _allKtvs;
+    return _allKtvs.where((ktv) {
+      final name = (ktv.name ?? '').toLowerCase();
+      final phone = (ktv.phone ?? '').toLowerCase();
+      return name.contains(query) || phone.contains(query);
+    }).toList();
+  }
+
+  bool get _hasCurrentCollector =>
+      widget.currentCollector != null &&
+      ((widget.currentCollector!.id ?? 0) > 0 ||
+          (widget.currentCollector!.name ?? '').isNotEmpty);
+
+  @override
+  Widget build(BuildContext context) {
+    final filtered = _filteredKtvs;
+
+    return Container(
+      margin: const EdgeInsets.all(12),
+      padding: EdgeInsets.only(
+        left: 20,
+        right: 20,
+        top: 12,
+        bottom: MediaQuery.of(context).viewInsets.bottom + 20,
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(24),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(
+            child: Container(
+              width: 44,
+              height: 5,
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: Colors.grey.shade300,
+                borderRadius: BorderRadius.circular(100),
+              ),
+            ),
+          ),
+          Text(
+            _hasCurrentCollector ? 'Đổi KTV thu hộ' : 'Gán KTV thu hộ',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: ColorUtil.raisinBlack,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Phiếu ${widget.code}',
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: Color(0xFF0369A1),
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _searchController,
+            onChanged: (_) => setState(() {}),
+            decoration: InputDecoration(
+              hintText: 'Tìm KTV theo tên hoặc SĐT...',
+              hintStyle: const TextStyle(
+                color: ColorUtil.spanishGray,
+                fontSize: 13,
+              ),
+              prefixIcon: const Icon(
+                Icons.search_rounded,
+                size: 20,
+                color: ColorUtil.spanishGray,
+              ),
+              suffixIcon: _searchController.text.isNotEmpty
+                  ? IconButton(
+                      icon: const Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: ColorUtil.spanishGray,
+                      ),
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {});
+                      },
+                    )
+                  : null,
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              isDense: true,
+              contentPadding: const EdgeInsets.symmetric(vertical: 10),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 10),
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(context).size.height * 0.34,
+              minHeight: 120,
+            ),
+            child: _isLoading
+                ? const Center(
+                    child: CircularProgressIndicator(color: ColorUtil.bangladeshGreen),
+                  )
+                : _error != null
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _error!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: ColorUtil.red,
+                            fontSize: 13,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextButton(
+                          onPressed: () => _loadKtvs(forceRefresh: true),
+                          child: const Text('Thử lại'),
+                        ),
+                      ],
+                    ),
+                  )
+                : filtered.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Không tìm thấy KTV phù hợp',
+                      style: TextStyle(
+                        color: ColorUtil.spanishGray,
+                        fontSize: 13,
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 6),
+                    itemBuilder: (context, index) {
+                      final ktv = filtered[index];
+                      final isSelected = ktv.id == _selectedKtvId;
+                      final isCurrent =
+                          widget.currentCollector?.id != null &&
+                          ktv.id == widget.currentCollector!.id;
+
+                      return InkWell(
+                        onTap: () => setState(() => _selectedKtvId = ktv.id),
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected
+                                ? const Color(0xFFEFF6FF)
+                                : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelected
+                                  ? const Color(0xFF2563EB)
+                                  : const Color(0xFFE2E8F0),
+                              width: isSelected ? 1.4 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                isSelected
+                                    ? Icons.radio_button_checked_rounded
+                                    : Icons.radio_button_off_rounded,
+                                size: 20,
+                                color: isSelected
+                                    ? const Color(0xFF2563EB)
+                                    : ColorUtil.spanishGray,
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            ktv.name ?? 'KTV #${ktv.id}',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 13.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: ColorUtil.raisinBlack,
+                                            ),
+                                          ),
+                                        ),
+                                        if (isCurrent) ...[
+                                          const SizedBox(width: 6),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFDCFCE7),
+                                              borderRadius:
+                                                  BorderRadius.circular(6),
+                                            ),
+                                            child: const Text(
+                                              'Đang gán',
+                                              style: TextStyle(
+                                                fontSize: 10,
+                                                fontWeight: FontWeight.bold,
+                                                color: Color(0xFF15803D),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    if ((ktv.phone ?? '').isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        ktv.phone!,
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: ColorUtil.spanishGray,
+                                        ),
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _notesController,
+            maxLines: 2,
+            decoration: InputDecoration(
+              labelText: 'Ghi chú (tùy chọn)',
+              hintText: 'Nhập ghi chú gán KTV...',
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              isDense: true,
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          ElevatedButton.icon(
+            onPressed: (_selectedKtvId == null || _selectedKtvId! <= 0)
+                ? null
+                : () => widget.onConfirm(
+                    _selectedKtvId,
+                    _notesController.text.trim(),
+                  ),
+            icon: const Icon(
+              Icons.person_add_alt_1_rounded,
+              color: Colors.white,
+              size: 18,
+            ),
+            label: const Text(
+              'Xác nhận gán',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 15,
+              ),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF0369A1),
+              disabledBackgroundColor: Colors.grey.shade300,
+              padding: const EdgeInsets.symmetric(vertical: 13),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+          if (_hasCurrentCollector) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              onPressed: () =>
+                  widget.onConfirm(null, _notesController.text.trim()),
+              icon: const Icon(Icons.person_remove_outlined, size: 18),
+              label: const Text(
+                'Gỡ KTV thu hộ',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: ColorUtil.red,
+                side: const BorderSide(color: ColorUtil.red),
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }
