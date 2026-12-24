@@ -60,6 +60,9 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
 
   bool _showRentalDetails = false;
   bool _isMachineCoresExpanded = true;
+  bool _isAddingNewMachineForExistingTask = false;
+  int _previousSelectedProductValue = 0;
+  String _previousAddressSP = '';
   final Map<int, int> _editedCoreReplacementMonths = {};
   DateTime _selectedEndDate = DateTime.now().add(const Duration(days: 60 * 30));
 
@@ -263,8 +266,65 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
             : sv.orderTypeLabel == 'Bán'),
   );
 
+  bool get _canAddNewMachineOnExistingTask =>
+      !widget.isRent && _hasHistoryMachine && !_isNewInstallTask;
+
+  bool get _isSelectedNewMachineMode =>
+      _canAddNewMachineOnExistingTask &&
+      (_isAddingNewMachineForExistingTask ||
+          (_currentSelectedProductValue == 0 &&
+              currentSelectedProductAllValue.text.trim().isNotEmpty));
+
   bool get _isNewMachineMaintainMode =>
-      _isNewInstallTask || !_hasHistoryMachine;
+      _isNewInstallTask || !_hasHistoryMachine || _isSelectedNewMachineMode;
+
+  void _enterAddNewMachineMode({bool openPicker = true}) {
+    if (!_canAddNewMachineOnExistingTask) return;
+    setState(() {
+      if (!_isAddingNewMachineForExistingTask) {
+        _previousSelectedProductValue = _currentSelectedProductValue;
+        _previousAddressSP = addressCustomerControllerSP.text;
+      }
+      _isAddingNewMachineForExistingTask = true;
+      _currentSelectedProductValue = 0;
+      _editedCoreReplacementMonths.clear();
+      _lastSyncedNewMachineName = '';
+      addressCustomerControllerSP.clear();
+      lstKeyValueMaintainCores.removeWhere((row) => !row.isOtherService);
+      _syncMaintainScheduleWithReplacementCores();
+    });
+    if (openPicker) {
+      _showNewProductPickerSheet();
+    }
+  }
+
+  void _exitAddNewMachineMode() {
+    setState(() {
+      _isAddingNewMachineForExistingTask = false;
+      currentSelectedProductAllValue.clear();
+      _lastSyncedNewMachineName = '';
+      _editedCoreReplacementMonths.clear();
+      if (_previousSelectedProductValue != 0) {
+        _currentSelectedProductValue = _previousSelectedProductValue;
+        addressCustomerControllerSP.text = _previousAddressSP;
+      }
+      lstKeyValueMaintainCores.removeWhere((row) => !row.isOtherService);
+      _autoFillReplacementCoreNames(onlyIfEmpty: false);
+      _syncMaintainScheduleWithReplacementCores();
+    });
+  }
+
+  List<OrderModel> _getDuplicateExistingMachines(String newMachineName) {
+    final normalizedNew = _normalizeSearchText(newMachineName);
+    if (normalizedNew.isEmpty) return const [];
+    return _listProducts.where((sv) {
+      if ((sv.id ?? 0) == 0 || sv.orderTypeLabel != 'Bán') return false;
+      final existingName = _normalizeSearchText(
+        sv.product?.name ?? sv.proad?.name ?? '',
+      );
+      return existingName.isNotEmpty && existingName == normalizedNew;
+    }).toList();
+  }
 
   bool get _isCoreConfigTask {
     final type = _currentTaskType;
@@ -1173,36 +1233,22 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         ),
                       ),
                       bottomPadding: 0,
+                      isRequired: true,
                     ),
                   ],
                 ),
 
                 Builder(
                   builder: (context) {
-                    final int taskType =
-                        int.tryParse(
-                          _bloc.taskModel?.type ??
-                              _bloc.args['taskType']?.toString() ??
-                              '',
-                        ) ??
-                        0;
-                    final bool hasHistoryMachine = _listProducts.any(
-                      (sv) =>
-                          (sv.id ?? 0) != 0 &&
-                          (widget.isRent
-                              ? sv.orderTypeLabel == 'Thuê'
-                              : sv.orderTypeLabel == 'Bán'),
-                    );
+                    final bool hasHistoryMachine = _hasHistoryMachine;
+                    final bool isNewInstallTask = _isNewInstallTask;
+                    final bool canToggleNewMachine =
+                        _canAddNewMachineOnExistingTask;
+                    final bool isAddingNewMode = _isSelectedNewMachineMode;
 
-                    final bool isNewInstallTask =
-                        taskType == 4 ||
-                        taskType == 8 ||
-                        taskType == 9 ||
-                        taskType == 11 ||
-                        taskType == 12;
-
-                    // Khách cũ (có lịch sử máy): Lắp máy, Lắp lọc tổng (thợ chính), Lắp máy đơn sàn, Lắp máy và thay thế ẩn chọn sp cũ; các loại công việc khác ẩn chọn sp mới
-                    // Khách mới (không có lịch sử máy): ẩn chọn sp cũ, chỉ hiện chọn sp mới
+                    // Khách cũ (có lịch sử máy): Lắp máy, Lắp lọc tổng (thợ chính), Lắp máy đơn sàn, Lắp máy và thay thế ẩn chọn sp cũ;
+                    // các loại công việc khác (đơn bán) mặc định hiện chọn sp cũ và cho phép KTV chuyển sang thêm máy mới nếu cần.
+                    // Khách mới (không có lịch sử máy): ẩn chọn sp cũ, chỉ hiện chọn sp mới.
                     final bool hasLockedOldProduct =
                         _hasPreassignedRentProduct &&
                         _currentSelectedProductValue != 0;
@@ -1214,23 +1260,125 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         ? true
                         : (hasLockedNewProduct
                               ? false
-                              : (hasHistoryMachine && !isNewInstallTask));
+                              : (hasHistoryMachine &&
+                                    !isNewInstallTask &&
+                                    !isAddingNewMode));
                     final bool showNewProductField = hasLockedNewProduct
                         ? true
                         : (hasLockedOldProduct
                               ? false
-                              : (!hasHistoryMachine || isNewInstallTask));
+                              : (!hasHistoryMachine ||
+                                    isNewInstallTask ||
+                                    isAddingNewMode));
 
                     if (!showOldProductField && !showNewProductField) {
                       return const SizedBox.shrink();
                     }
+
+                    final List<OrderModel> duplicateExistingMachines =
+                        isAddingNewMode
+                        ? _getDuplicateExistingMachines(
+                            currentSelectedProductAllValue.text,
+                          )
+                        : const [];
 
                     return _buildCard(
                       children: [
                         _buildSectionTitle(
                           'Thông tin sản phẩm',
                           Icons.inventory_2_outlined,
+                          trailing: canToggleNewMachine
+                              ? InkWell(
+                                  onTap: isAddingNewMode
+                                      ? _exitAddNewMachineMode
+                                      : () => _enterAddNewMachineMode(),
+                                  borderRadius: BorderRadius.circular(20),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isAddingNewMode
+                                          ? const Color(0xFFF1F5F9)
+                                          : ColorUtil.bangladeshGreen
+                                                .withValues(alpha: 0.1),
+                                      borderRadius: BorderRadius.circular(20),
+                                      border: Border.all(
+                                        color: isAddingNewMode
+                                            ? Colors.grey.shade300
+                                            : ColorUtil.bangladeshGreen
+                                                  .withValues(alpha: 0.35),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          isAddingNewMode
+                                              ? Icons.swap_horiz_rounded
+                                              : Icons.add_rounded,
+                                          size: 15,
+                                          color: isAddingNewMode
+                                              ? ColorUtil.raisinBlack
+                                              : ColorUtil.bangladeshGreen,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          isAddingNewMode
+                                              ? 'Chọn máy đã có'
+                                              : 'Thêm máy mới',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w600,
+                                            color: isAddingNewMode
+                                                ? ColorUtil.raisinBlack
+                                                : ColorUtil.bangladeshGreen,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                )
+                              : null,
                         ),
+                        if (isAddingNewMode)
+                          Container(
+                            width: double.infinity,
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFFBFDBFE),
+                              ),
+                            ),
+                            child: const Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.info_outline_rounded,
+                                  size: 16,
+                                  color: Color(0xFF1D4ED8),
+                                ),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Máy thêm mới sẽ tự động được tạo vào danh sách máy của khách khi hoàn tất đơn.',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: Color(0xFF1E40AF),
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
                         if (showOldProductField)
                           _buildInputRow(
                             'CHỌN SẢN PHẨM ĐÃ CÓ',
@@ -1241,7 +1389,44 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                           _buildInputRow(
                             'CHỌN SẢN PHẨM THÊM MỚI',
                             _selectNewProduct(),
-                            bottomPadding: 0,
+                            bottomPadding:
+                                duplicateExistingMachines.isNotEmpty ? 10 : 0,
+                          ),
+                        if (duplicateExistingMachines.isNotEmpty)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFFBEB),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFFFDE68A),
+                              ),
+                            ),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 17,
+                                  color: Color(0xFFD97706),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Khách đã có máy này${duplicateExistingMachines.map((e) => (e.address ?? '').trim()).where((a) => a.isNotEmpty).isNotEmpty ? ' tại: ${duplicateExistingMachines.map((e) => (e.address ?? '').trim()).where((a) => a.isNotEmpty).join(', ')}' : ''}. Vui lòng ghi rõ Vị trí lắp đặt để phân biệt hoặc chọn lại máy đã có.',
+                                    style: const TextStyle(
+                                      fontSize: 12.5,
+                                      color: Color(0xFF92400E),
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                       ],
                     );
@@ -1832,6 +2017,10 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         return;
                       }
                     }
+                    if (addressCustomerControllerSP.text.trim().isEmpty) {
+                      context.showSnackBar('Vui lòng nhập vị trí lắp đặt');
+                      return;
+                    }
                     var getProductNew = _listProductsAll.where(
                       (element) =>
                           element.name == currentSelectedProductAllValue.text,
@@ -2084,6 +2273,10 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                       final now = DateTime.now().millisecondsSinceEpoch;
                       if (now - _lastClickTime < 2000) return;
                       _lastClickTime = now;
+                      if (addressCustomerControllerSP.text.trim().isEmpty) {
+                        context.showSnackBar('Vui lòng nhập vị trí lắp đặt');
+                        return;
+                      }
                       var getProductNew = _listProductsAll.where(
                         (element) =>
                             element.name == currentSelectedProductAllValue.text,
@@ -2801,6 +2994,50 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
           items: products,
           initialHeightFactor: 0.82,
           autofocus: false,
+          bottomAction: _canAddNewMachineOnExistingTask
+              ? InkWell(
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    _enterAddNewMachineMode();
+                  },
+                  borderRadius: BorderRadius.circular(12),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: ColorUtil.bangladeshGreen.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: ColorUtil.bangladeshGreen.withValues(
+                          alpha: 0.35,
+                        ),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(
+                          Icons.add_circle_outline_rounded,
+                          size: 18,
+                          color: ColorUtil.bangladeshGreen,
+                        ),
+                        SizedBox(width: 8),
+                        Text(
+                          'Không thấy máy này? Thêm máy mới',
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: ColorUtil.bangladeshGreen,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : null,
           matchesQuery: (sv, normalizedQuery) {
             final name = _normalizeSearchText(
               sv.product?.name ?? sv.proad?.name ?? '',
@@ -7225,18 +7462,32 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     String title,
     Widget inputWidget, {
     double bottomPadding = 10.0,
+    bool isRequired = false,
   }) {
     return Padding(
       padding: EdgeInsets.only(bottom: bottomPadding),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: ColorUtil.raisinBlack,
-              fontWeight: FontWeight.bold,
-              fontSize: 14,
+          RichText(
+            text: TextSpan(
+              text: title,
+              style: const TextStyle(
+                color: ColorUtil.raisinBlack,
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+              children: isRequired
+                  ? const [
+                      TextSpan(
+                        text: ' *',
+                        style: TextStyle(
+                          color: ColorUtil.red,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ]
+                  : null,
             ),
           ),
           const SizedBox(height: 5),
@@ -7395,6 +7646,7 @@ class _SearchableProductSheet<T> extends StatefulWidget {
   final String Function(String) normalizeText;
   final bool Function(T item, String normalizedQuery) matchesQuery;
   final Widget Function(BuildContext context, T item) itemBuilder;
+  final Widget? bottomAction;
 
   const _SearchableProductSheet({
     required this.title,
@@ -7405,6 +7657,7 @@ class _SearchableProductSheet<T> extends StatefulWidget {
     required this.normalizeText,
     required this.matchesQuery,
     required this.itemBuilder,
+    this.bottomAction,
   });
 
   @override
@@ -7595,6 +7848,20 @@ class _SearchableProductSheetState<T>
                           widget.itemBuilder(context, filtered[index]),
                     ),
             ),
+            if (widget.bottomAction != null) ...[
+              Divider(height: 1, color: Colors.grey.shade200),
+              Padding(
+                padding: EdgeInsets.fromLTRB(
+                  16,
+                  10,
+                  16,
+                  mediaQuery.padding.bottom > 0
+                      ? mediaQuery.padding.bottom + 8
+                      : 14,
+                ),
+                child: widget.bottomAction!,
+              ),
+            ],
           ],
         ),
       ),

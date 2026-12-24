@@ -168,7 +168,9 @@ class _DebtListScreenState extends State<DebtListScreen> {
         builder: (context, state) {
           if (state is DebtListLoading || state is DebtListInitial) {
             return const Center(
-              child: CircularProgressIndicator(color: ColorUtil.bangladeshGreen),
+              child: CircularProgressIndicator(
+                color: ColorUtil.bangladeshGreen,
+              ),
             );
           }
 
