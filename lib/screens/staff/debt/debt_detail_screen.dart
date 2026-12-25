@@ -102,7 +102,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                             ),
                           );
                         },
-                        errorBuilder: (_, __, ___) => const Icon(
+                        errorBuilder: (_, _, _) => const Icon(
                           Icons.broken_image_outlined,
                           color: Colors.white54,
                           size: 64,
@@ -151,7 +151,9 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
         builder: (context, state) {
           if (state is DebtDetailLoading || state is DebtDetailInitial) {
             return const Center(
-              child: CircularProgressIndicator(color: ColorUtil.bangladeshGreen),
+              child: CircularProgressIndicator(
+                color: ColorUtil.bangladeshGreen,
+              ),
             );
           }
 
@@ -555,7 +557,10 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
               ),
               child: Text(
                 'Ghi chú: ${detail.notes}',
-                style: const TextStyle(color: Color(0xFF92400E), fontSize: 12.5),
+                style: const TextStyle(
+                  color: Color(0xFF92400E),
+                  fontSize: 12.5,
+                ),
               ),
             ),
           ],
@@ -590,7 +595,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
                     _resolveImageUrl(detail.qrUrl!),
                     height: 210,
                     fit: BoxFit.contain,
-                    errorBuilder: (_, __, ___) => const SizedBox(
+                    errorBuilder: (_, _, _) => const SizedBox(
                       height: 100,
                       child: Center(
                         child: Text(
@@ -931,7 +936,7 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
               child: Image.network(
                 url,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => Container(
+                errorBuilder: (_, _, _) => Container(
                   color: const Color(0xFFF1F5F9),
                   child: const Icon(
                     Icons.broken_image_outlined,
@@ -973,7 +978,11 @@ class _DebtDetailScreenState extends State<DebtDetailScreen> {
             Row(
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 18, color: iconColor ?? ColorUtil.bangladeshGreen),
+                  Icon(
+                    icon,
+                    size: 18,
+                    color: iconColor ?? ColorUtil.bangladeshGreen,
+                  ),
                   const SizedBox(width: 8),
                 ],
                 Expanded(

@@ -78,7 +78,9 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
                   ? 'Đã lưu mã QR vào thư viện ảnh'
                   : 'Không thể lưu mã QR',
             ),
-            backgroundColor: isSuccess ? ColorUtil.bangladeshGreen : ColorUtil.red,
+            backgroundColor: isSuccess
+                ? ColorUtil.bangladeshGreen
+                : ColorUtil.red,
           ),
         );
       } else {
@@ -213,7 +215,9 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
                             label: const Text('Chụp ảnh'),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: ColorUtil.bangladeshGreen,
-                              side: const BorderSide(color: ColorUtil.bangladeshGreen),
+                              side: const BorderSide(
+                                color: ColorUtil.bangladeshGreen,
+                              ),
                               padding: const EdgeInsets.symmetric(vertical: 11),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
@@ -230,7 +234,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
                         child: ListView.separated(
                           scrollDirection: Axis.horizontal,
                           itemCount: selectedFiles.length,
-                          separatorBuilder: (_, __) => const SizedBox(width: 8),
+                          separatorBuilder: (_, _) => const SizedBox(width: 8),
                           itemBuilder: (context, index) {
                             return Stack(
                               children: [
@@ -386,7 +390,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
                             ),
                           );
                         },
-                        errorBuilder: (_, __, ___) => const Icon(
+                        errorBuilder: (_, _, _) => const Icon(
                           Icons.broken_image_outlined,
                           color: Colors.white54,
                           size: 64,
@@ -435,7 +439,9 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
         builder: (context, state) {
           if (state is ReceiptDetailLoading || state is ReceiptDetailInitial) {
             return const Center(
-              child: CircularProgressIndicator(color: ColorUtil.bangladeshGreen),
+              child: CircularProgressIndicator(
+                color: ColorUtil.bangladeshGreen,
+              ),
             );
           }
 
@@ -726,7 +732,10 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
               ),
               child: Text(
                 'Ghi chú: ${detail.notes}',
-                style: const TextStyle(color: Color(0xFF92400E), fontSize: 12.5),
+                style: const TextStyle(
+                  color: Color(0xFF92400E),
+                  fontSize: 12.5,
+                ),
               ),
             ),
           ],
@@ -772,7 +781,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
                         ),
                       );
                     },
-                    errorBuilder: (_, __, ___) => const SizedBox(
+                    errorBuilder: (_, _, _) => const SizedBox(
                       height: 120,
                       child: Center(
                         child: Text(
@@ -910,7 +919,11 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            _buildAmountColumn('Số tiền', _formatMoney(sub.amount), small: true),
+            _buildAmountColumn(
+              'Số tiền',
+              _formatMoney(sub.amount),
+              small: true,
+            ),
             if (sub.allocatedAmount > 0)
               _buildAmountColumn(
                 'Phân bổ',
@@ -1084,7 +1097,7 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
                     ),
                   );
                 },
-                errorBuilder: (_, __, ___) => Container(
+                errorBuilder: (_, _, _) => Container(
                   color: const Color(0xFFF1F5F9),
                   child: const Icon(
                     Icons.broken_image_outlined,
@@ -1126,7 +1139,11 @@ class _ReceiptDetailScreenState extends State<ReceiptDetailScreen> {
             Row(
               children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 18, color: iconColor ?? ColorUtil.bangladeshGreen),
+                  Icon(
+                    icon,
+                    size: 18,
+                    color: iconColor ?? ColorUtil.bangladeshGreen,
+                  ),
                   const SizedBox(width: 8),
                 ],
                 Expanded(

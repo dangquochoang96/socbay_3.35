@@ -1295,25 +1295,27 @@ class _CoreReplacementServiceScreenState
           if (_bloc.orderDetailModel?.ghichu != null &&
               _bloc.orderDetailModel!.ghichu!.trim().isNotEmpty)
             _buildInfoRow("Ghi chú:", _bloc.orderDetailModel!.ghichu!.trim()),
-          _buildInfoRow("Tổng tiền:", (sumPrice.toInt()).toString().toVND()),
-          _buildInfoRow(
-            "Thuế VAT:",
-            (_bloc.orderDetailModel?.vatAmount != null)
-                ? '${_bloc.orderDetailModel?.vatAmount}%'
-                : '',
-          ),
-          _buildInfoRow("Chiết khấu:", (discount ?? '0').toString().toVND()),
-          _buildInfoRow(
-            "Trừ tích điểm:",
-            (Decimal.parse(subPoint ?? "0") * heso).toString().toVND(),
-          ),
-          const Divider(height: 24, color: Color(0xFFEFEFEF)),
-          _buildInfoRow(
-            "Tổng thanh toán:",
-            _totalPriced.toString().toVND(),
-            valueColor: ColorUtil.brightYellow,
-            isBold: true,
-          ),
+          if (!_isRentOrder) ...[
+            _buildInfoRow("Tổng tiền:", (sumPrice.toInt()).toString().toVND()),
+            _buildInfoRow(
+              "Thuế VAT:",
+              (_bloc.orderDetailModel?.vatAmount != null)
+                  ? '${_bloc.orderDetailModel?.vatAmount}%'
+                  : '',
+            ),
+            _buildInfoRow("Chiết khấu:", (discount ?? '0').toString().toVND()),
+            _buildInfoRow(
+              "Trừ tích điểm:",
+              (Decimal.parse(subPoint ?? "0") * heso).toString().toVND(),
+            ),
+            const Divider(height: 24, color: Color(0xFFEFEFEF)),
+            _buildInfoRow(
+              "Tổng thanh toán:",
+              _totalPriced.toString().toVND(),
+              valueColor: ColorUtil.brightYellow,
+              isBold: true,
+            ),
+          ],
           if (_bloc.orderDetailModel?.type == '2')
             _buildInfoRow(
               "Tích điểm:",

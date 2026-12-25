@@ -493,7 +493,8 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
               if (App.instance.userApp?.canCreateServiceOrder == true) ...[
                 if (_bloc.taskModel?.status == "3")
                   _detailTask()
-                else if (_bloc.taskModel?.status != "4")
+                else if (_bloc.taskModel?.status != "4" &&
+                    _isAssignedKtv(_bloc.taskModel))
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 8.0),
                     child: Row(
@@ -515,6 +516,23 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
         ),
       ),
     );
+  }
+
+  bool _isAssignedKtv(TaskModel? taskModel) {
+    final currentUserId = App.instance.userApp?.id;
+    if (currentUserId == null || taskModel == null) return false;
+
+    final assignedStaffId = taskModel.staff?.id;
+    if (assignedStaffId != null && assignedStaffId > 0) {
+      return assignedStaffId == currentUserId;
+    }
+
+    final rawUserId = taskModel.userId?.trim();
+    if (rawUserId != null && rawUserId.isNotEmpty && rawUserId != '0') {
+      return rawUserId == currentUserId.toString();
+    }
+
+    return false;
   }
 
   bool _isLongDistance(TaskModel? taskModel) {
@@ -1308,6 +1326,16 @@ class _DetailBookingScreenState extends State<DetailBookingScreen> {
   }
 
   void _createOrder(int id) {
+    if (!_isAssignedKtv(_bloc.taskModel)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Chỉ kỹ thuật viên được gán cho công việc này mới được tạo hóa đơn.',
+          ),
+        ),
+      );
+      return;
+    }
     final String? effectiveType = _selectedTaskType ?? _bloc.taskModel?.type;
     Navigator.pushNamed(
       context,

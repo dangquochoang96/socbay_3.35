@@ -97,7 +97,7 @@ void _openProofImagesViewer(
                           child: CircularProgressIndicator(color: Colors.white),
                         );
                       },
-                      errorBuilder: (_, __, ___) => const Icon(
+                      errorBuilder: (_, _, _) => const Icon(
                         Icons.broken_image_outlined,
                         color: Colors.white54,
                         size: 64,
@@ -222,7 +222,7 @@ void showApproveDebtSheet(
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     itemCount: existingProofImages.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 10),
+                    separatorBuilder: (_, _) => const SizedBox(width: 10),
                     itemBuilder: (context, index) {
                       final url = _resolveDebtProofUrl(
                         existingProofImages[index],
@@ -257,7 +257,7 @@ void showApproveDebtSheet(
                                         ),
                                       );
                                     },
-                                errorBuilder: (_, __, ___) => Container(
+                                errorBuilder: (_, _, _) => Container(
                                   width: 112,
                                   height: 112,
                                   color: const Color(0xFFF1F5F9),
@@ -354,7 +354,8 @@ void showSupplementPaymentSheet(
     bool approveImmediately,
     String notes,
     List<File> proofImages,
-  ) onConfirm,
+  )
+  onConfirm,
 }) {
   final amountController = TextEditingController(
     text: remainingAmount > 0 ? _formatVndInput(remainingAmount) : '',
@@ -605,7 +606,9 @@ void showSupplementPaymentSheet(
                           label: const Text('Chụp ảnh'),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: ColorUtil.bangladeshGreen,
-                            side: const BorderSide(color: ColorUtil.bangladeshGreen),
+                            side: const BorderSide(
+                              color: ColorUtil.bangladeshGreen,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(10),
                             ),
@@ -735,7 +738,7 @@ Widget _buildSelectedImagesRow(
     child: ListView.separated(
       scrollDirection: Axis.horizontal,
       itemCount: files.length,
-      separatorBuilder: (_, __) => const SizedBox(width: 8),
+      separatorBuilder: (_, _) => const SizedBox(width: 8),
       itemBuilder: (context, index) {
         return Stack(
           children: [
@@ -973,7 +976,9 @@ class _AssignCollectorSheetContentState
             ),
             child: _isLoading
                 ? const Center(
-                    child: CircularProgressIndicator(color: ColorUtil.bangladeshGreen),
+                    child: CircularProgressIndicator(
+                      color: ColorUtil.bangladeshGreen,
+                    ),
                   )
                 : _error != null
                 ? Center(
@@ -1009,7 +1014,7 @@ class _AssignCollectorSheetContentState
                 : ListView.separated(
                     shrinkWrap: true,
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 6),
+                    separatorBuilder: (_, _) => const SizedBox(height: 6),
                     itemBuilder: (context, index) {
                       final ktv = filtered[index];
                       final isSelected = ktv.id == _selectedKtvId;

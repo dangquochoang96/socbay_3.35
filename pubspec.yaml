@@ -1,7 +1,7 @@
 name: socbay
 description: "A new Flutter project."
 publish_to: "none"
-version: 3.1.4+11370
+version: 3.1.5+1138
 
 environment:
   sdk: ^3.9.2

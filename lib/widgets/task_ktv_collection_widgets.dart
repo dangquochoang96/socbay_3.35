@@ -108,7 +108,7 @@ Future<void> openTaskKtvCollectionFlow(
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: targetItems.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                separatorBuilder: (_, _) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final item = targetItems[index];
                   final period = _formatPeriodText(item);
@@ -492,10 +492,7 @@ class TaskKtvCollectionDetailCard extends StatelessWidget {
 class TaskKtvCollectionReminderBanner extends StatelessWidget {
   final TaskKtvCollections? collections;
 
-  const TaskKtvCollectionReminderBanner({
-    super.key,
-    required this.collections,
-  });
+  const TaskKtvCollectionReminderBanner({super.key, required this.collections});
 
   @override
   Widget build(BuildContext context) {

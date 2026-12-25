@@ -70,9 +70,6 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     text: '60',
   );
   final FocusNode _rentalDurationFocusNode = FocusNode();
-  final TextEditingController _depositController = TextEditingController();
-  final TextEditingController _monthlyPaymentController =
-      TextEditingController();
   final TextEditingController _vatController = TextEditingController();
   final TextEditingController _noteController = TextEditingController();
   final TextEditingController _cashAmountController = TextEditingController();
@@ -1123,11 +1120,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     );
     if (!mounted) return;
     if (shouldCollect) {
-      await openTaskKtvCollectionFlow(
-        context,
-        collections,
-        onlyPending: true,
-      );
+      await openTaskKtvCollectionFlow(context, collections, onlyPending: true);
     }
     if (mounted) {
       _goToOrderManager();
@@ -1389,8 +1382,9 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                           _buildInputRow(
                             'CHỌN SẢN PHẨM THÊM MỚI',
                             _selectNewProduct(),
-                            bottomPadding:
-                                duplicateExistingMachines.isNotEmpty ? 10 : 0,
+                            bottomPadding: duplicateExistingMachines.isNotEmpty
+                                ? 10
+                                : 0,
                           ),
                         if (duplicateExistingMachines.isNotEmpty)
                           Container(
