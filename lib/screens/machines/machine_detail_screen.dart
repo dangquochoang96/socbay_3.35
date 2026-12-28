@@ -54,6 +54,14 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
 
   void _listener(BuildContext context, MachineDetailScreenState state) {}
 
+  bool get _isRentMachine {
+    if (_bloc.orderRentModel.isNotEmpty || _bloc.order.orderRent != null) {
+      return true;
+    }
+    final label = _bloc.order.orderTypeLabel?.trim().toLowerCase() ?? '';
+    return label.contains('thuê');
+  }
+
   Widget _builder(BuildContext context, MachineDetailScreenState state) {
     return Scaffold(
       backgroundColor: const Color(0xFFF4F6F8),
@@ -70,7 +78,7 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
             _buildProductHeader(),
             const SizedBox(height: 20),
             _buildFilterCoresCard(),
-            _buildMachineInfoCard(),
+            if (!_isRentMachine) _buildMachineInfoCard(),
             if (state is MachineDetailScreenLoadedState &&
                 state.orderRentModel.isNotEmpty)
               _buildOrderRentListCard(state.orderRentModel),
@@ -694,7 +702,6 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
                   : ColorUtil.bangladeshGreen,
               isBold: true,
             ),
-          _buildInfoRow("Số cấp lọc", _bloc.order.filterCoreLevel ?? "0"),
           _buildInfoRow(
             "Ngày lắp máy",
             _bloc.order.createdAt != null
@@ -734,6 +741,36 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
         ),
       ),
     );
+  }
+
+  DateTime _addMonths(DateTime date, int monthsToAdd) {
+    final totalMonths = (date.year * 12 + (date.month - 1)) + monthsToAdd;
+    final targetYear = totalMonths ~/ 12;
+    final targetMonth = (totalMonths % 12) + 1;
+    final lastDayOfTargetMonth = DateTime(targetYear, targetMonth + 1, 0).day;
+    final targetDay = date.day > lastDayOfTargetMonth
+        ? lastDayOfTargetMonth
+        : date.day;
+    return DateTime(targetYear, targetMonth, targetDay);
+  }
+
+  DateTime? _calculateNextMaintenanceDate(
+    String? rentalStartDateRaw,
+    int? cycleMonths,
+  ) {
+    final startDate = _parseCoreDate(rentalStartDateRaw);
+    if (startDate == null || cycleMonths == null || cycleMonths <= 0) {
+      return null;
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    int cycleCount = 1;
+    DateTime nextDate = _addMonths(startDate, cycleMonths * cycleCount);
+    while (nextDate.isBefore(today)) {
+      cycleCount++;
+      nextDate = _addMonths(startDate, cycleMonths * cycleCount);
+    }
+    return nextDate;
   }
 
   String _formatRentDate(String? raw) {
@@ -790,6 +827,14 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
         : 'Chưa cập nhật';
     final String nextBillingText = _formatRentDate(orderRent.nextBillingDate);
     final String paymentDateText = _formatRentDate(orderRent.paymentDate);
+    final DateTime? nextMaintenanceDate = _calculateNextMaintenanceDate(
+      orderRent.rentalDate,
+      maintainMonths,
+    );
+    final String nextMaintenanceText = nextMaintenanceDate != null
+        ? DateFormat('dd/MM/yyyy').format(nextMaintenanceDate)
+        : 'Chưa cập nhật';
+    final String installAddress = (_bloc.order.address ?? '').trim();
     final bool hasPaymentDate =
         (orderRent.paymentDate ?? '').trim().isNotEmpty &&
         paymentDateText != 'Chưa cập nhật';
@@ -946,6 +991,45 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
           ],
         ),
 
+        // Ngày bảo dưỡng tiếp theo (tính theo chu kỳ từ ngày bắt đầu thuê)
+        const SizedBox(height: 10),
+        Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF0FDFA),
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: const Color(0xFF99F6E4)),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.event_available_rounded,
+                size: 16,
+                color: Color(0xFF0F766E),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  "Ngày bảo dưỡng tiếp theo",
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF115E59),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              Text(
+                nextMaintenanceText,
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0F766E),
+                ),
+              ),
+            ],
+          ),
+        ),
+
         // Lịch thanh toán kỳ hiện tại & tiếp theo
         if (hasNextBillingDate || hasPaymentDate) ...[
           const SizedBox(height: 10),
@@ -1030,6 +1114,10 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
         const SizedBox(height: 12),
 
         // Thông tin chi phí thuê
+        _buildInfoRow(
+          "Vị trí lắp đặt",
+          installAddress.isNotEmpty ? installAddress : "Chưa cập nhật",
+        ),
         _buildInfoRow(
           "Tiền thuê / tháng",
           _formatRentMoney(orderRent.monthlyRent),

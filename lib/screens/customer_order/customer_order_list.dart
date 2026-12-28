@@ -433,7 +433,84 @@ class _CustomerOrderListScreenState extends State<CustomerOrderListScreen> {
             ),
           ],
         ),
+        const SizedBox(height: 12),
+        _buildMaintenanceCountCard(summary.totalReplacementMaintenanceCount),
       ],
+    );
+  }
+
+  Widget _buildMaintenanceCountCard(int count) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.02),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0FDFA),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(
+              Icons.build_circle_outlined,
+              color: Color(0xFF0F766E),
+              size: 20,
+            ),
+          ),
+          const SizedBox(width: 12),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Tổng số lần bảo dưỡng',
+                  style: TextStyle(
+                    color: ColorUtil.raisinBlack,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                SizedBox(height: 2),
+                Text(
+                  'Số lần thay lõi & bảo dưỡng đã thực hiện',
+                  style: TextStyle(
+                    color: ColorUtil.spanishGray,
+                    fontSize: 11.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0FDFA),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFF99F6E4)),
+            ),
+            child: Text(
+              '$count lần',
+              style: const TextStyle(
+                color: Color(0xFF0F766E),
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 

@@ -67,6 +67,7 @@ class ReceiptSummary {
   final int pendingCount;
   final int unpaidCount;
   final int partialCount;
+  final int totalReplacementMaintenanceCount;
 
   const ReceiptSummary({
     this.totalReceipts = 0,
@@ -81,6 +82,7 @@ class ReceiptSummary {
     this.pendingCount = 0,
     this.unpaidCount = 0,
     this.partialCount = 0,
+    this.totalReplacementMaintenanceCount = 0,
   });
 
   factory ReceiptSummary.fromJson(Map<String, dynamic> json) {
@@ -101,6 +103,9 @@ class ReceiptSummary {
       pendingCount: _parseInt(json['pending_count']),
       unpaidCount: _parseInt(json['unpaid_count']),
       partialCount: _parseInt(json['partial_count']),
+      totalReplacementMaintenanceCount: _parseInt(
+        json['total_replacement_maintenance_count'],
+      ),
     );
   }
 }
