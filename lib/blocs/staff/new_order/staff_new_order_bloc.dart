@@ -281,54 +281,7 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
         List<String> listCoreNumbers = [];
         List<String> listReplacementTime = [];
         var lst1 = event.lstNew;
-        var lst2 = event.lstMaintain;
         for (OrderFilterCoreModel filterCore in lst1) {
-          for (OrderFilterCoreModel core in lst2) {
-            if (filterCore.name == core.name) {
-              filterCore.replaceDatePromise = core.replaceDatePromise ?? "";
-              lst2.remove(core);
-              break;
-            }
-          }
-        }
-        for (OrderFilterCoreModel filterCore in lst1) {
-          if (filterCore.name != null && filterCore.name != '') {
-            listFilterId.add("0");
-            listCoresName.add(filterCore.name!);
-            listReplaceDate.add(
-              filterCore.replaceDate != null
-                  ? (filterCore.replaceDate!.contains("/")
-                        ? filterCore.replaceDate!.split("/").reversed.join("-")
-                        : filterCore.replaceDate!)
-                  : DateFormat("yyyy-MM-dd").format(DateTime.now()),
-            );
-            listNextDate.add(
-              filterCore.replaceDatePromise != null &&
-                      filterCore.replaceDatePromise!.isNotEmpty
-                  ? (filterCore.replaceDatePromise!.contains("/")
-                        ? filterCore.replaceDatePromise!
-                              .split("/")
-                              .reversed
-                              .join("-")
-                        : filterCore.replaceDatePromise!)
-                  : "",
-            );
-            listPrice.add(filterCore.price ?? "0");
-            listQuantities.add(
-              (filterCore.quantity != null && filterCore.quantity! > 0
-                      ? filterCore.quantity!
-                      : 1)
-                  .toString(),
-            );
-            listCoreNumbers.add(
-              filterCore.coreNumber != null && filterCore.coreNumber!.isNotEmpty
-                  ? filterCore.coreNumber!
-                  : "0",
-            );
-            listReplacementTime.add(filterCore.replacementTime ?? "");
-          }
-        }
-        for (OrderFilterCoreModel filterCore in lst2) {
           if (filterCore.name != null && filterCore.name != '') {
             listFilterId.add("0");
             listCoresName.add(filterCore.name!);

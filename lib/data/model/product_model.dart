@@ -18,6 +18,7 @@ class ProductModel {
   final List<ProductImage>? images;
   final MachineModel? machineModel;
   final String? address;
+  final String? categoryName;
   final List<ProductFilterCoresModel>? productFilterCores;
 
   ProductModel({
@@ -36,6 +37,7 @@ class ProductModel {
     this.updatedAt,
     this.machineModel,
     this.address,
+    this.categoryName,
     this.images,
     this.productFilterCores,
   });
@@ -55,6 +57,7 @@ class ProductModel {
     createdAt: json['created_at'] as String?,
     updatedAt: json['updated_at'] as String?,
     address: json['address'] as String?,
+    categoryName: json['category_name']?.toString(),
     machineModel: json["product"] != null
         ? MachineModel.fromJson(json["product"])
         : null,
@@ -81,6 +84,7 @@ class ProductModel {
     'updated_at': updatedAt,
     'product_images': images,
     'address': address,
+    'category_name': categoryName,
     'product_filter_cores': productFilterCores,
   };
 }

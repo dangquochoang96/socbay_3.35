@@ -88,6 +88,7 @@ class Warehouse {
   List<QuantityPrice>? quantityPrices;
   String? createdAt;
   String? updatedAt;
+  String? categoryName;
   ProductModel? product;
 
   Warehouse({
@@ -99,6 +100,7 @@ class Warehouse {
     this.quantityPrices,
     this.createdAt,
     this.updatedAt,
+    this.categoryName,
     this.product,
   });
 
@@ -113,6 +115,7 @@ class Warehouse {
         : quantityPriceListFromJson(json["quantity_prices"]),
     createdAt: json["created_at"],
     updatedAt: json["updated_at"],
+    categoryName: json["category_name"]?.toString(),
     product: json["product"] == null
         ? null
         : ProductModel.fromJson(json["product"]),
@@ -127,6 +130,7 @@ class Warehouse {
     "quantity_prices": quantityPrices?.map((x) => x.toJson()).toList(),
     "created_at": createdAt,
     "updated_at": updatedAt,
+    "category_name": categoryName,
     "product": product?.toJson(),
   };
 }

@@ -22,11 +22,7 @@ class StaffOrderQrPaymentScreen extends StatefulWidget {
   final OrderDetailModel? order;
   final OrderPaymentModel? orderPayment;
 
-  const StaffOrderQrPaymentScreen({
-    super.key,
-    this.order,
-    this.orderPayment,
-  });
+  const StaffOrderQrPaymentScreen({super.key, this.order, this.orderPayment});
 
   @override
   State<StaffOrderQrPaymentScreen> createState() =>
@@ -148,7 +144,8 @@ class _StaffOrderQrPaymentScreenState extends State<StaffOrderQrPaymentScreen> {
     final orderPayment = widget.orderPayment;
     final qrUrl = orderPayment?.qrUrl ?? '';
     final amount = int.tryParse(orderPayment?.amount ?? '');
-    final orderId = widget.order?.id ?? int.tryParse(orderPayment?.orderId ?? '');
+    final orderId =
+        widget.order?.id ?? int.tryParse(orderPayment?.orderId ?? '');
     final orderIdDisplay = widget.order?.code ?? orderId?.toString() ?? '';
     final formattedAmount = amount != null
         ? amount.toString().toVND()
@@ -213,7 +210,9 @@ class _StaffOrderQrPaymentScreenState extends State<StaffOrderQrPaymentScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      orderIdDisplay.isNotEmpty ? 'Đơn hàng #$orderIdDisplay' : '',
+                      orderIdDisplay.isNotEmpty
+                          ? 'Đơn hàng #$orderIdDisplay'
+                          : '',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: ColorUtil.spanishGray,
@@ -280,7 +279,9 @@ class _StaffOrderQrPaymentScreenState extends State<StaffOrderQrPaymentScreen> {
                       children: [
                         Expanded(
                           child: OutlinedButton(
-                            onPressed: _isLoading ? null : _handleCustomerNotPaid,
+                            onPressed: _isLoading
+                                ? null
+                                : _handleCustomerNotPaid,
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 14),
                               side: const BorderSide(color: Color(0xFFCBD5E1)),
