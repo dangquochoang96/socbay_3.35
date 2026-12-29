@@ -27,6 +27,7 @@ import 'package:socbay/widgets/my_rich_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/model/order_model.dart';
+import '../../data/model/order_rent_model.dart';
 import '../../paths/images.dart';
 import '../../utils/color_util.dart';
 import '../../utils/image_util.dart';
@@ -236,20 +237,79 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildProductInfo() {
-    if (_bloc.lstMachine.isEmpty) {
-      return _buildEmptyMachineWidget(context);
-    } else {
-      return SizedBox(
-        height: 505,
-        child: ListView.builder(
-          shrinkWrap: false,
-          scrollDirection: Axis.horizontal,
-          physics: const BouncingScrollPhysics(),
-          itemCount: _bloc.lstMachine.length,
-          itemBuilder: _buildMachineItem,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            paddingHorizontal,
+            16,
+            paddingHorizontal,
+            10,
+          ),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: ColorUtil.bangladeshGreen.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(
+                  Icons.water_drop_outlined,
+                  color: ColorUtil.bangladeshGreen,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Nhật ký thay lõi',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                    color: ColorUtil.raisinBlack,
+                  ),
+                ),
+              ),
+              if (_bloc.lstMachine.isNotEmpty)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 11,
+                    vertical: 5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: ColorUtil.bangladeshGreen.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    '${_bloc.lstMachine.length} máy',
+                    style: const TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: ColorUtil.bangladeshGreen,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
-      );
-    }
+        if (_bloc.lstMachine.isEmpty)
+          _buildEmptyMachineWidget(context)
+        else
+          SizedBox(
+            height: 264,
+            child: ListView.separated(
+              padding: const EdgeInsets.symmetric(horizontal: paddingHorizontal),
+              scrollDirection: Axis.horizontal,
+              physics: const BouncingScrollPhysics(),
+              itemCount: _bloc.lstMachine.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 12),
+              itemBuilder: _buildMachineItem,
+            ),
+          ),
+      ],
+    );
   }
 
   void _detailMachine(OrderModel orderModel) {
@@ -263,350 +323,478 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  String _formatDateTime(String? dateTimeString) {
-    try {
-      var dateTime = dateTimeString ?? DateTime.now().toString();
-      DateTime getDateTime = DateTime.parse(dateTime);
-      var output = DateFormat('dd/MM/yyyy HH:mm:ss').format(getDateTime);
-      return output.toString();
-    } catch (ex) {
-      rethrow;
+  DateTime? _parseDateOnly(String? raw) {
+    if (raw == null || raw.trim().isEmpty || raw.contains('-0001')) {
+      return null;
     }
+    final text = raw.trim();
+    try {
+      final parsed =
+          DateTime.tryParse(text) ?? DateFormat('dd/MM/yyyy').tryParse(text);
+      if (parsed != null) {
+        return DateTime(parsed.year, parsed.month, parsed.day);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  String _formatDateOnly(String? raw) {
+    final parsed = _parseDateOnly(raw);
+    if (parsed != null) {
+      return DateFormat('dd/MM/yyyy').format(parsed);
+    }
+    return 'Chưa cập nhật';
+  }
+
+  DateTime _addMonths(DateTime date, int monthsToAdd) {
+    final totalMonths = (date.year * 12 + (date.month - 1)) + monthsToAdd;
+    final targetYear = totalMonths ~/ 12;
+    final targetMonth = (totalMonths % 12) + 1;
+    final lastDayOfTargetMonth = DateTime(targetYear, targetMonth + 1, 0).day;
+    final targetDay = date.day > lastDayOfTargetMonth
+        ? lastDayOfTargetMonth
+        : date.day;
+    return DateTime(targetYear, targetMonth, targetDay);
+  }
+
+  DateTime? _calculateNextMaintenanceDate(
+    String? rentalStartDateRaw,
+    int? cycleMonths,
+  ) {
+    final startDate = _parseDateOnly(rentalStartDateRaw);
+    if (startDate == null || cycleMonths == null || cycleMonths <= 0) {
+      return null;
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    int cycleCount = 1;
+    DateTime nextDate = _addMonths(startDate, cycleMonths * cycleCount);
+    while (nextDate.isBefore(today)) {
+      cycleCount++;
+      nextDate = _addMonths(startDate, cycleMonths * cycleCount);
+    }
+    return nextDate;
+  }
+
+  OrderRent? _getOrderRentForMachine(OrderModel machine) {
+    if (machine.id != null && _bloc.machineOrderRents[machine.id!] != null) {
+      return _bloc.machineOrderRents[machine.id!];
+    }
+    return machine.orderRent;
+  }
+
+  bool _isRentMachine(OrderModel machine) {
+    if (_getOrderRentForMachine(machine) != null) return true;
+    final label = machine.orderTypeLabel?.trim().toLowerCase() ?? '';
+    return label.contains('thuê');
   }
 
   Widget _buildEmptyMachineWidget(BuildContext context) {
-    return InkWell(
-      onTap: () {
-        Navigator.pushNamed(context, Routes.userNewOrderScreen);
-      },
-      child: Container(
-        width: 340,
-        margin: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          border: Border.all(color: ColorUtil.bangladeshGreen),
-          borderRadius: const BorderRadius.all(Radius.circular(10)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.2),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          children: [
-            const HeaderCardWidget(text: 'Nhật ký thay lõi', isViewMore: false),
-            const SizedBox(height: 45),
-            ImageUtil.loadAssetsImage(
-              fileName: Images.iconAddProduct, // Placeholder image
-              width: 200,
-              height: 200,
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Chưa có nhật ký thay lõi',
-              style: TextStyle(fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Bấm để thêm mới',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                color: Colors.red,
-                fontSize: 16,
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: paddingHorizontal),
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: () {
+            Navigator.pushNamed(context, Routes.userNewOrderScreen);
+          },
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: ColorUtil.bangladeshGreen.withValues(alpha: 0.3),
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
+                ),
+              ],
             ),
-          ],
+            child: Row(
+              children: [
+                Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    color: ColorUtil.bangladeshGreen.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(
+                    Icons.add_circle_outline_rounded,
+                    color: ColorUtil.bangladeshGreen,
+                    size: 34,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Chưa có nhật ký thay lõi',
+                        style: TextStyle(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 16.5,
+                          color: ColorUtil.raisinBlack,
+                        ),
+                      ),
+                      SizedBox(height: 5),
+                      Text(
+                        'Bấm để thêm thiết bị và theo dõi lịch thay lõi, bảo dưỡng định kỳ.',
+                        style: TextStyle(
+                          fontSize: 14,
+                          color: ColorUtil.spanishGray,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: ColorUtil.bangladeshGreen,
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
 
   Widget _buildMachineItem(BuildContext context, int index) {
-    int reversedIndex = _bloc.lstMachine.length - 1 - index;
-    OrderModel machine = _bloc.lstMachine[reversedIndex];
+    final int reversedIndex = _bloc.lstMachine.length - 1 - index;
+    final OrderModel machine = _bloc.lstMachine[reversedIndex];
+    final bool isRent = _isRentMachine(machine);
+    final OrderRent? orderRent = _getOrderRentForMachine(machine);
+    final int? maintainMonths = int.tryParse(
+      orderRent?.maintenanceCycleMonths?.trim() ?? '',
+    );
 
-    var dataFormat = _formatDateTime(machine.createdAt);
-    return InkWell(
-      onTap: () {
-        _detailMachine(machine);
-      },
-      child: Container(
-        width: MediaQuery.of(context).size.width * 0.85,
-        margin: const EdgeInsets.only(left: 30, top: 5, bottom: 5),
-        // margin: const EdgeInsets.all(10),
-        decoration: BoxDecoration(
-          border: Border.all(color: ColorUtil.bangladeshGreen),
-          borderRadius: const BorderRadius.all(Radius.circular(10)),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.grey.withValues(alpha: 0.2),
-              blurRadius: 4,
-              offset: const Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          // mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const HeaderCardWidget(text: 'Nhật ký thay lõi', isViewMore: false),
-            const SizedBox(height: 10),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: ImageUtil.loadNetWorkImage(
-                url:
-                    (machine.product?.images == null ||
-                        machine.product!.images!.isEmpty ||
-                        machine.product!.images![0].link == null)
-                    ? ""
-                    : "$protocol${AppConfig.instance.values.apiUrl}${machine.product!.images![0].link!}",
-                height: MediaQuery.of(context).size.width * 0.5,
-                width: MediaQuery.of(context).size.width * 0.5,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const NeverScrollableScrollPhysics(),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 10,
+    final String imageUrl =
+        (machine.product?.images == null ||
+            machine.product!.images!.isEmpty ||
+            machine.product!.images![0].link == null)
+        ? ''
+        : '$protocol${AppConfig.instance.values.apiUrl}${machine.product!.images![0].link!}';
+
+    final String typeLabel = (machine.orderTypeLabel ?? '').trim().isNotEmpty
+        ? 'Đơn ${machine.orderTypeLabel!.trim()}'
+        : (isRent ? 'Đơn thuê' : 'Đơn dịch vụ');
+
+    final String startDateText = isRent
+        ? _formatDateOnly(orderRent?.rentalDate ?? machine.createdAt)
+        : _formatDateOnly(machine.createdAt);
+
+    final String addressText = (machine.address ?? '').trim();
+    final DateTime? nextDate = _getMachineNextReplacementDateTime(machine);
+    final String nextDateText = nextDate != null
+        ? DateFormat('dd/MM/yyyy').format(nextDate)
+        : _getMachineNextReplacementDate(machine);
+
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final bool isOverdue = nextDate != null && nextDate.isBefore(today);
+    final bool isDueSoon =
+        nextDate != null &&
+        !isOverdue &&
+        nextDate.difference(today).inDays <= 14;
+
+    final Color statusBgColor = nextDateText.isEmpty
+        ? const Color(0xFFF8FAFC)
+        : isOverdue
+        ? const Color(0xFFFEF2F2)
+        : isDueSoon
+        ? const Color(0xFFFFFBEB)
+        : const Color(0xFFF0FDFA);
+    final Color statusBorderColor = nextDateText.isEmpty
+        ? const Color(0xFFE2E8F0)
+        : isOverdue
+        ? const Color(0xFFFECACA)
+        : isDueSoon
+        ? const Color(0xFFFDE68A)
+        : const Color(0xFF99F6E4);
+    final Color statusAccentColor = nextDateText.isEmpty
+        ? const Color(0xFF64748B)
+        : isOverdue
+        ? const Color(0xFFDC2626)
+        : isDueSoon
+        ? const Color(0xFFD97706)
+        : const Color(0xFF0F766E);
+
+    final double screenWidth = MediaQuery.of(context).size.width;
+    final double cardWidth = _bloc.lstMachine.length == 1
+        ? screenWidth - (paddingHorizontal * 2)
+        : screenWidth * 0.88;
+
+    return SizedBox(
+      width: cardWidth,
+      child: Material(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: () => _detailMachine(machine),
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
-                child: SizedBox(
-                  width: MediaQuery.of(context).size.width * 0.74,
-                  child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    "${machine.product?.name}",
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: ColorUtil.raisinBlack,
-                      fontSize: 16,
-                    ),
-                  ),
-                  if (machine.orderTypeLabel != null &&
-                      machine.orderTypeLabel!.trim().isNotEmpty) ...[
-                    const SizedBox(height: 6),
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Top: Ảnh sản phẩm + Loại đơn + Tên máy + Ngày lắp/thuê
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
+                      width: 92,
+                      height: 92,
+                      padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: machine.orderTypeLabel!
-                                .toLowerCase()
-                                .contains('thuê')
-                            ? const Color(0xFFEFF6FF)
-                            : const Color(0xFFECFDF5),
-                        borderRadius: BorderRadius.circular(6),
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
                       ),
+                      clipBehavior: Clip.antiAlias,
+                      child: imageUrl.isNotEmpty
+                          ? ImageUtil.loadNetWorkImage(
+                              url: imageUrl,
+                              height: 84,
+                              width: 84,
+                              fit: BoxFit.contain,
+                            )
+                          : const Icon(
+                              Icons.water_drop_outlined,
+                              color: ColorUtil.bangladeshGreen,
+                              size: 38,
+                            ),
+                    ),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: isRent
+                                      ? const Color(0xFFEFF6FF)
+                                      : const Color(0xFFECFDF5),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  typeLabel,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: isRent
+                                        ? const Color(0xFF1D4ED8)
+                                        : ColorUtil.bangladeshGreen,
+                                  ),
+                                ),
+                              ),
+                              const Spacer(),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                size: 22,
+                                color: Colors.grey.shade400,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            machine.product?.name ?? 'Thiết bị lọc nước',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: ColorUtil.raisinBlack,
+                              fontSize: 16.5,
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                // Metadata gọn: Ngày mua/thuê & Vị trí lắp đặt
+                Row(
+                  children: [
+                    Icon(
+                      Icons.calendar_today_outlined,
+                      size: 16,
+                      color: Colors.grey.shade500,
+                    ),
+                    const SizedBox(width: 7),
+                    Expanded(
                       child: Text(
-                        'Đơn ${machine.orderTypeLabel!.trim()}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: machine.orderTypeLabel!
-                                  .toLowerCase()
-                                  .contains('thuê')
-                              ? const Color(0xFF1D4ED8)
-                              : ColorUtil.bangladeshGreen,
+                        isRent
+                            ? 'Bắt đầu thuê: $startDateText${maintainMonths != null && maintainMonths > 0 ? ' • Chu kỳ $maintainMonths tháng' : ''}'
+                            : 'Ngày lắp: $startDateText',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 14,
+                          color: Color(0xFF475569),
                         ),
                       ),
                     ),
                   ],
-                  Wrap(
-                    //mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    spacing: 8.0, // gap between adjacent chips
-                    runSpacing: 4.0, // gap between lines
-                    direction: Axis.horizontal, // main axis (rows or columns)
+                ),
+                if (addressText.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Row(
                     children: [
-                      Align(
-                        alignment: Alignment.topLeft,
-                        child: Container(
-                          padding: EdgeInsets.only(
-                            top: MediaQuery.of(context).size.width * 0.01,
-                          ),
-                          child: (RichText(
-                            softWrap: true,
-                            maxLines: 3,
-                            text: TextSpan(
-                              children: [
-                                const TextSpan(
-                                  text: 'Số cấp lọc: ',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: ColorUtil.bangladeshGreen,
-                                    decorationThickness: 1,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                TextSpan(
-                                  text:
-                                      (machine.proad?.soCapLoc
-                                              ?.trim()
-                                              .isNotEmpty ==
-                                          true)
-                                      ? machine.proad!.soCapLoc!.trim()
-                                      : (machine.product?.soCapLoc
-                                                    ?.trim()
-                                                    .isNotEmpty ==
-                                                true
-                                            ? machine.product!.soCapLoc!.trim()
-                                            : "0"),
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.normal,
-                                    color: ColorUtil.raisinBlack,
-                                    decorationThickness: 1,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )),
-                        ),
+                      Icon(
+                        Icons.location_on_outlined,
+                        size: 16,
+                        color: Colors.grey.shade500,
                       ),
-                      Align(
-                        alignment: Alignment.topLeft,
-                        child: Container(
-                          padding: EdgeInsets.only(
-                            top: MediaQuery.of(context).size.width * 0.01,
+                      const SizedBox(width: 7),
+                      Expanded(
+                        child: Text(
+                          addressText,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            color: Color(0xFF475569),
                           ),
-                          child: (RichText(
-                            softWrap: true,
-                            maxLines: 3,
-                            text: TextSpan(
-                              children: [
-                                const TextSpan(
-                                  text: 'Ngày mua: ',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: ColorUtil.bangladeshGreen,
-                                    decorationThickness: 1,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                TextSpan(
-                                  text: dataFormat,
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.normal,
-                                    color: ColorUtil.raisinBlack,
-                                    decorationThickness: 1,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )),
-                        ),
-                      ),
-                      if (machine.address != null &&
-                          machine.address!.trim().isNotEmpty)
-                        Align(
-                          alignment: Alignment.topLeft,
-                          child: Container(
-                            padding: EdgeInsets.only(
-                              top: MediaQuery.of(context).size.width * 0.01,
-                            ),
-                            child: RichText(
-                              softWrap: true,
-                              maxLines: 3,
-                              text: TextSpan(
-                                children: [
-                                  const TextSpan(
-                                    text: 'Vị trí lắp đặt: ',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      color: ColorUtil.bangladeshGreen,
-                                      decorationThickness: 1,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  TextSpan(
-                                    text: machine.address ?? '',
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.normal,
-                                      color: ColorUtil.raisinBlack,
-                                      decorationThickness: 1,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      Align(
-                        alignment: Alignment.topLeft,
-                        child: Container(
-                          padding: EdgeInsets.only(
-                            top: MediaQuery.of(context).size.width * 0.01,
-                          ),
-                          child: (RichText(
-                            softWrap: true,
-                            maxLines: 3,
-                            text: TextSpan(
-                              children: [
-                                const TextSpan(
-                                  text: 'Ngày thay tiếp theo: ',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: ColorUtil.bangladeshGreen,
-                                    decorationThickness: 1,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                TextSpan(
-                                  text: _getMachineNextReplacementDate(machine),
-                                  style: const TextStyle(
-                                    color: Colors.red,
-                                    fontWeight: FontWeight.normal,
-                                    decorationThickness: 1,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )),
                         ),
                       ),
                     ],
                   ),
                 ],
-              ),
+
+                const Spacer(),
+
+                // Highlight footer: Ngày thay tiếp theo / Ngày bảo dưỡng tiếp theo
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 11,
+                  ),
+                  decoration: BoxDecoration(
+                    color: statusBgColor,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: statusBorderColor),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        isOverdue
+                            ? Icons.warning_amber_rounded
+                            : Icons.event_available_rounded,
+                        size: 19,
+                        color: statusAccentColor,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          isRent
+                              ? 'Bảo dưỡng tiếp theo'
+                              : 'Ngày thay tiếp theo',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            color: statusAccentColor,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        nextDateText.isNotEmpty
+                            ? nextDateText
+                            : 'Chưa cập nhật',
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.bold,
+                          color: statusAccentColor,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 
-  String _getMachineNextReplacementDate(OrderModel machine) {
+  DateTime? _getMachineNextReplacementDateTime(OrderModel machine) {
+    if (_isRentMachine(machine)) {
+      final orderRent = _getOrderRentForMachine(machine);
+      final int? maintainMonths = int.tryParse(
+        orderRent?.maintenanceCycleMonths?.trim() ?? '',
+      );
+      return _calculateNextMaintenanceDate(
+        orderRent?.rentalDate,
+        maintainMonths,
+      );
+    }
+
     final cores = machine.productFilterCoresModel ?? [];
     DateTime? earliestDate;
     for (final core in cores) {
-      final raw = (core.endTime ?? '').trim();
-      if (raw.isEmpty || raw.contains('-0001')) continue;
-      final parsed =
-          DateTime.tryParse(raw) ?? DateFormat('dd/MM/yyyy').tryParse(raw);
-      if (parsed == null) continue;
-      final dateOnly = DateTime(parsed.year, parsed.month, parsed.day);
+      final dateOnly = _parseDateOnly(core.endTime);
+      if (dateOnly == null) continue;
       if (earliestDate == null || dateOnly.isBefore(earliestDate)) {
         earliestDate = dateOnly;
       }
     }
     if (earliestDate != null) {
-      return DateFormat('dd/MM/yyyy').format(earliestDate);
+      return earliestDate;
     }
 
     for (final element in _bloc.orderFilterCore) {
       if (element.orderId == machine.id?.toString()) {
-        return element.replaceDatePromise ?? '';
+        final parsed = _parseDateOnly(element.replaceDatePromise);
+        if (parsed != null) return parsed;
+      }
+    }
+    return null;
+  }
+
+  String _getMachineNextReplacementDate(OrderModel machine) {
+    final parsed = _getMachineNextReplacementDateTime(machine);
+    if (parsed != null) {
+      return DateFormat('dd/MM/yyyy').format(parsed);
+    }
+    if (_isRentMachine(machine)) {
+      return '';
+    }
+
+    for (final element in _bloc.orderFilterCore) {
+      if (element.orderId == machine.id?.toString()) {
+        return (element.replaceDatePromise ?? '').trim();
       }
     }
     return '';

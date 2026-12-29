@@ -115,12 +115,49 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
       child: Column(
         children: [
           if (imageUrl.isNotEmpty)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(12),
-              child: ImageUtil.loadNetWorkImage(
-                url: imageUrl,
-                width: 120,
-                height: 120,
+            GestureDetector(
+              onTap: () => _showFullImageDialog(
+                imageUrl,
+                _bloc.order.product?.name ?? '',
+              ),
+              child: Stack(
+                children: [
+                  Container(
+                    width: 140,
+                    height: 140,
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: ImageUtil.loadNetWorkImage(
+                        url: imageUrl,
+                        width: 128,
+                        height: 128,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    right: 6,
+                    bottom: 6,
+                    child: Container(
+                      padding: const EdgeInsets.all(4),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.5),
+                        shape: BoxShape.circle,
+                      ),
+                      child: const Icon(
+                        Icons.zoom_in_rounded,
+                        color: Colors.white,
+                        size: 16,
+                      ),
+                    ),
+                  ),
+                ],
               ),
             )
           else
@@ -791,17 +828,11 @@ class _MachineDetailScreenState extends State<MachineDetailScreen> {
     switch (status?.trim()) {
       case '1':
         return ('Đang thuê', const Color(0xFF15803D), const Color(0xFFDCFCE7));
-      case '2':
+      case '0':
         return (
           'Đã kết thúc',
           const Color(0xFF475569),
           const Color(0xFFE2E8F0),
-        );
-      case '0':
-        return (
-          'Chờ kích hoạt',
-          const Color(0xFFB45309),
-          const Color(0xFFFEF3C7),
         );
       default:
         return (

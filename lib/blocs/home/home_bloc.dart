@@ -11,6 +11,7 @@ import 'package:socbay/data/model/blog_model.dart';
 import 'package:socbay/data/model/home_service_model.dart';
 import 'package:socbay/data/model/order_filter_core_model.dart';
 import 'package:socbay/data/model/order_model.dart';
+import 'package:socbay/data/model/order_rent_model.dart';
 import 'package:socbay/data/model/product_model.dart';
 import 'package:socbay/data/model/staff_sales_income_model.dart';
 import 'package:socbay/data/model/user_model.dart';
@@ -26,6 +27,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final ApiRepository apiRepository;
   UserModel? user;
   List<OrderModel> lstMachine = [];
+  Map<int, OrderRent> machineOrderRents = {};
   List<BlogModel> blogs = [];
   List<ProductModel> products = [];
   List<BannerModel> banners = [];
@@ -133,7 +135,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
       final res = await apiRepository.getUserInfo();
       if (res.status == HttpStatus.ok && res.data != null) {
         var updatedUser = res.data!;
-        if (updatedUser.roles.isEmpty && (prevUser?.roles.isNotEmpty ?? false)) {
+        if (updatedUser.roles.isEmpty &&
+            (prevUser?.roles.isNotEmpty ?? false)) {
           updatedUser = updatedUser.copyWith(roles: prevUser!.roles);
         }
         if (updatedUser.permissions.isEmpty &&
@@ -182,6 +185,71 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         lstMachine = List<OrderModel>.from(
           m["listProducts"].map((model) => OrderModel.fromJson(model)),
         );
+        machineOrderRents.clear();
+        final List<OrderModel> rentMachinesToFetch = [];
+        for (final machine in lstMachine) {
+          if (machine.id == null) continue;
+          if (machine.orderRent != null) {
+            machineOrderRents[machine.id!] = machine.orderRent!;
+          }
+          final bool isRentMachine =
+              machine.orderRent != null ||
+              (machine.orderTypeLabel ?? '').toLowerCase().contains('thuê');
+          if (isRentMachine && !_hasCompleteRentSchedule(machine.orderRent)) {
+            rentMachinesToFetch.add(machine);
+          }
+        }
+        if (rentMachinesToFetch.isNotEmpty) {
+          await Future.wait(rentMachinesToFetch.map(_fetchMachineOrderRent));
+        }
+        if (event != null) {
+          emit(HomeInitialState());
+        }
+      }
+    } catch (exception) {
+      LoggerUtil.log(exception.toString());
+    }
+  }
+
+  bool _hasCompleteRentSchedule(OrderRent? rent) {
+    if (rent == null) return false;
+    final rawStart = (rent.rentalDate ?? '').trim();
+    final hasStartDate = rawStart.isNotEmpty && !rawStart.contains('-0001');
+    final cycle = int.tryParse(rent.maintenanceCycleMonths?.trim() ?? '');
+    return hasStartDate && cycle != null && cycle > 0;
+  }
+
+  Future<void> _fetchMachineOrderRent(OrderModel machine) async {
+    final machineId = machine.id;
+    if (machineId == null) return;
+    try {
+      final url = AppConfig.instance.apiUri(
+        ApiEndpoints.userHistory(machineId),
+        {'phone': App.instance.userApp?.phone?.toString() ?? ''},
+      );
+      final res = await http.get(url);
+      if (res.statusCode == HttpStatus.ok) {
+        final l = Map<String, dynamic>.from(json.decode(res.body));
+        final data = l['data'];
+        if (data is Map && data['product'] is Map) {
+          final rawOrderRent = data['product']['order_rent'];
+          if (rawOrderRent is List && rawOrderRent.isNotEmpty) {
+            final rents = rawOrderRent
+                .whereType<Map>()
+                .map((e) => OrderRent.fromJson(Map<String, dynamic>.from(e)))
+                .toList();
+            if (rents.isNotEmpty) {
+              machineOrderRents[machineId] = rents.firstWhere(
+                (r) => r.rentStatus?.trim() == '1',
+                orElse: () => rents.first,
+              );
+            }
+          } else if (rawOrderRent is Map) {
+            machineOrderRents[machineId] = OrderRent.fromJson(
+              Map<String, dynamic>.from(rawOrderRent),
+            );
+          }
+        }
       }
     } catch (exception) {
       LoggerUtil.log(exception.toString());

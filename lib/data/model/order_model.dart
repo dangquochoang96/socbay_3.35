@@ -63,8 +63,27 @@ class OrderModel {
     final productJson = _asMap(json['product']);
     final orderFilterCoresJson = _asList(json['order_filter_cores']);
     final productFilterCoresJson = _asList(json['product_filter_cores']);
-    final orderRentJson = _asMap(json['orderRent']);
     final proadJson = _asMap(json['proad']);
+
+    OrderRent? parsedOrderRent;
+    final dynamic rawOrderRent = json['orderRent'] ?? json['order_rent'];
+    if (rawOrderRent is Map) {
+      parsedOrderRent = OrderRent.fromJson(
+        Map<String, dynamic>.from(rawOrderRent),
+      );
+    } else if (rawOrderRent is List) {
+      final rents = rawOrderRent
+          .map(_asMap)
+          .whereType<Map<String, dynamic>>()
+          .map(OrderRent.fromJson)
+          .toList();
+      if (rents.isNotEmpty) {
+        parsedOrderRent = rents.firstWhere(
+          (r) => r.rentStatus?.trim() == '1',
+          orElse: () => rents.last,
+        );
+      }
+    }
 
     return OrderModel(
       id: _asInt(json['id']),
@@ -85,9 +104,7 @@ class OrderModel {
           .whereType<Map<String, dynamic>>()
           .map((e) => OrderFilterCoreModel.fromJson(e))
           .toList(),
-      orderRent: orderRentJson != null
-          ? OrderRent.fromJson(orderRentJson)
-          : null,
+      orderRent: parsedOrderRent,
       proad: proadJson != null ? ProductModel.fromJson(proadJson) : null,
       productFilterCoresModel: productFilterCoresJson
           ?.map(_asMap)

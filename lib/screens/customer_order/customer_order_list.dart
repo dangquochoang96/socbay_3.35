@@ -150,7 +150,9 @@ class _CustomerOrderListScreenState extends State<CustomerOrderListScreen> {
           if (state is CustomerOrderPaymentLoading ||
               state is CustomerOrderPaymentInitial) {
             return const Center(
-              child: CircularProgressIndicator(color: ColorUtil.bangladeshGreen),
+              child: CircularProgressIndicator(
+                color: ColorUtil.bangladeshGreen,
+              ),
             );
           }
 
@@ -345,10 +347,6 @@ class _CustomerOrderListScreenState extends State<CustomerOrderListScreen> {
   }
 
   Widget _buildStatisticsGrid(ReceiptSummary summary) {
-    final legacyNote = summary.legacyCompletedOrdersCount > 0
-        ? 'Gồm ${summary.legacyCompletedOrdersCount} đơn cũ'
-        : null;
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -399,7 +397,6 @@ class _CustomerOrderListScreenState extends State<CustomerOrderListScreen> {
             _buildStatCard(
               title: 'Đã thanh toán',
               value: _formatMoney(summary.totalPaidAmount),
-              subtitle: legacyNote,
               icon: Icons.check_circle_outline_rounded,
               color: const Color(0xFF16A34A),
               bgColor: const Color(0xFFF0FDF4),
