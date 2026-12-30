@@ -10,12 +10,14 @@ import 'package:socbay/blocs/history/history_screen_state.dart';
 import 'package:socbay/config/app_config.dart';
 import 'package:socbay/constants/constants.dart';
 import 'package:socbay/data/model/order_model.dart';
+import 'package:socbay/data/model/order_rent_model.dart';
 import 'package:socbay/data/model/task_model.dart';
 import 'package:socbay/routes.dart';
 import 'package:socbay/utils/color_util.dart';
 import 'package:socbay/utils/context_extension.dart';
 import 'package:socbay/utils/image_util.dart';
 import 'package:socbay/widgets/button_widget.dart';
+import 'package:socbay/widgets/last_replace_date_filter_bar.dart';
 import 'package:socbay/widgets/loading_indicator.dart';
 import 'package:socbay/widgets/my_app_bar.dart';
 import 'package:socbay/widgets/text_field_default.dart';
@@ -35,6 +37,7 @@ class _HistoryScreenState extends State<HistoryScreen>
   final TextEditingController _productSearchController =
       TextEditingController();
   Timer? _searchDebounce;
+  String? _sortLastReplaceDate;
   @override
   void initState() {
     super.initState();
@@ -71,9 +74,19 @@ class _HistoryScreenState extends State<HistoryScreen>
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       if (mounted) {
-        _bloc.add(HistoryScreenTabPressEvent(1, search: value));
+        _reloadProductsWithFilters();
       }
     });
+  }
+
+  void _reloadProductsWithFilters() {
+    _bloc.add(
+      HistoryScreenTabPressEvent(
+        1,
+        search: _productSearchController.text,
+        sortLastReplaceDate: _sortLastReplaceDate ?? '',
+      ),
+    );
   }
 
   @override
@@ -174,7 +187,7 @@ class _HistoryScreenState extends State<HistoryScreen>
   }
 
   Widget _buildProductsHistory() {
-    final hasSearch = _productSearchController.text.trim().isNotEmpty;
+    final hasActiveFilter = _productSearchController.text.trim().isNotEmpty;
     return Column(
       children: [
         Padding(
@@ -190,9 +203,9 @@ class _HistoryScreenState extends State<HistoryScreen>
               controller: _productSearchController,
               onChanged: _onProductSearchChanged,
               textInputAction: TextInputAction.search,
-              onSubmitted: (value) {
+              onSubmitted: (_) {
                 _searchDebounce?.cancel();
-                _bloc.add(HistoryScreenTabPressEvent(1, search: value));
+                _reloadProductsWithFilters();
               },
               style: const TextStyle(
                 fontSize: 13.5,
@@ -220,7 +233,7 @@ class _HistoryScreenState extends State<HistoryScreen>
                           _searchDebounce?.cancel();
                           _productSearchController.clear();
                           setState(() {});
-                          _bloc.add(HistoryScreenTabPressEvent(1, search: ''));
+                          _reloadProductsWithFilters();
                         },
                       )
                     : null,
@@ -230,11 +243,26 @@ class _HistoryScreenState extends State<HistoryScreen>
             ),
           ),
         ),
+        LastReplaceDateFilterBar(
+          sortOrder: _sortLastReplaceDate,
+          onSortOrderChanged: (sort) {
+            setState(() {
+              _sortLastReplaceDate = sort;
+            });
+            _reloadProductsWithFilters();
+          },
+          onClearAll: () {
+            setState(() {
+              _sortLastReplaceDate = null;
+            });
+            _reloadProductsWithFilters();
+          },
+        ),
         Expanded(
           child: _bloc.lstMachine.isEmpty
               ? Center(
                   child: Text(
-                    hasSearch
+                    hasActiveFilter
                         ? 'Không tìm thấy sản phẩm phù hợp'
                         : 'Khách hàng chưa thay lõi',
                     style: const TextStyle(
@@ -435,6 +463,7 @@ class _HistoryScreenState extends State<HistoryScreen>
     String value, {
     Color? valueColor,
     bool isBoldValue = false,
+    double labelWidth = 96,
     VoidCallback? onTap,
   }) {
     final content = Row(
@@ -443,7 +472,7 @@ class _HistoryScreenState extends State<HistoryScreen>
         Icon(icon, size: 18, color: Colors.grey[600]),
         const SizedBox(width: 8),
         SizedBox(
-          width: 96,
+          width: labelWidth,
           child: Text(
             label,
             style: TextStyle(fontSize: 14, color: Colors.grey[600]),
@@ -477,15 +506,46 @@ class _HistoryScreenState extends State<HistoryScreen>
   }
 
   Widget _buildItemMachineInUse(BuildContext context, int index) {
-    int reversedIndex = _bloc.lstMachine.length - 1 - index;
+    final int itemIndex = _bloc.sortLastReplaceDate.isNotEmpty
+        ? index
+        : _bloc.lstMachine.length - 1 - index;
 
-    OrderModel machine = _bloc.lstMachine[reversedIndex];
-    var dataFormat = _formatDatetime(machine.createdAt);
+    OrderModel machine = _bloc.lstMachine[itemIndex];
+    var dataFormat = _formatDateOnly(machine.createdAt);
 
     return _buildMachineInUseCard(machine, dataFormat);
   }
 
   Widget _buildMachineInUseCard(OrderModel machine, String dataFormat) {
+    final bool isRent = _isRentMachine(machine);
+    final OrderRent? orderRent = _getOrderRentForMachine(machine);
+    final int? maintainMonths = int.tryParse(
+      orderRent?.maintenanceCycleMonths?.trim() ?? '',
+    );
+    final DateTime? nextDate = _getMachineNextReplacementDateTime(machine);
+    final String nextDateText = nextDate != null
+        ? DateFormat('dd/MM/yyyy').format(nextDate)
+        : _getMachineNextReplacementDate(machine);
+    final String? lastReplaceDateText =
+        LastReplaceDateFilterBar.formatLastReplaceDateDisplay(
+          machine.lastReplaceDate,
+        );
+
+    final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final bool isOverdue = nextDate != null && nextDate.isBefore(today);
+    final bool isDueSoon =
+        nextDate != null &&
+        !isOverdue &&
+        nextDate.difference(today).inDays <= 14;
+    final Color nextDateColor = nextDateText.isEmpty
+        ? Colors.grey[600]!
+        : isOverdue
+        ? const Color(0xFFDC2626)
+        : isDueSoon
+        ? const Color(0xFFD97706)
+        : ColorUtil.bangladeshGreen;
+
     String imageUrl =
         (machine.product?.images == null ||
             machine.product!.images!.isEmpty ||
@@ -606,6 +666,7 @@ class _HistoryScreenState extends State<HistoryScreen>
                     Icons.sell_outlined,
                     'Loại đơn',
                     machine.orderTypeLabel!.trim(),
+                    labelWidth: 132,
                     valueColor: machine.orderTypeLabel!
                             .toLowerCase()
                             .contains('thuê')
@@ -619,9 +680,43 @@ class _HistoryScreenState extends State<HistoryScreen>
                   Icons.calendar_today_outlined,
                   'Ngày mua',
                   dataFormat,
+                  labelWidth: 132,
                   valueColor: ColorUtil.bangladeshGreen,
                   isBoldValue: true,
                 ),
+                if (lastReplaceDateText != null) ...[
+                  const SizedBox(height: 8),
+                  _buildHistoryInfoRow(
+                    Icons.history_outlined,
+                    'Thay gần nhất',
+                    lastReplaceDateText,
+                    labelWidth: 132,
+                    valueColor: ColorUtil.raisinBlack,
+                    isBoldValue: true,
+                  ),
+                ],
+                const SizedBox(height: 8),
+                _buildHistoryInfoRow(
+                  isOverdue
+                      ? Icons.warning_amber_rounded
+                      : Icons.event_available_outlined,
+                  'Ngày thay tiếp theo',
+                  nextDateText.isNotEmpty ? nextDateText : 'Chưa cập nhật',
+                  labelWidth: 132,
+                  valueColor: nextDateColor,
+                  isBoldValue: nextDateText.isNotEmpty,
+                ),
+                if (isRent && maintainMonths != null && maintainMonths > 0) ...[
+                  const SizedBox(height: 8),
+                  _buildHistoryInfoRow(
+                    Icons.autorenew_outlined,
+                    'Chu kỳ thay',
+                    '$maintainMonths tháng',
+                    labelWidth: 132,
+                    valueColor: const Color(0xFF1D4ED8),
+                    isBoldValue: true,
+                  ),
+                ],
                 if (machine.address != null &&
                     machine.address!.trim().isNotEmpty) ...[
                   const SizedBox(height: 8),
@@ -629,6 +724,7 @@ class _HistoryScreenState extends State<HistoryScreen>
                     Icons.location_on_outlined,
                     'Vị trí lắp đặt',
                     machine.address!,
+                    labelWidth: 132,
                   ),
                 ],
               ],
@@ -729,6 +825,135 @@ class _HistoryScreenState extends State<HistoryScreen>
         'id_user': App.instance.userApp?.phone.toString(),
       },
     );
+  }
+
+  String _formatDateOnly(String? raw) {
+    final parsed = _parseDateOnly(raw);
+    if (parsed != null) {
+      return DateFormat('dd/MM/yyyy').format(parsed);
+    }
+    return 'Chưa cập nhật';
+  }
+
+  DateTime? _parseDateOnly(String? raw) {
+    if (raw == null || raw.trim().isEmpty || raw.contains('-0001')) {
+      return null;
+    }
+    final text = raw.trim();
+    try {
+      final parsed =
+          DateTime.tryParse(text) ?? DateFormat('dd/MM/yyyy').tryParse(text);
+      if (parsed != null) {
+        return DateTime(parsed.year, parsed.month, parsed.day);
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  DateTime _addMonths(DateTime date, int monthsToAdd) {
+    final totalMonths = (date.year * 12 + (date.month - 1)) + monthsToAdd;
+    final targetYear = totalMonths ~/ 12;
+    final targetMonth = (totalMonths % 12) + 1;
+    final lastDayOfTargetMonth = DateTime(targetYear, targetMonth + 1, 0).day;
+    final targetDay = date.day > lastDayOfTargetMonth
+        ? lastDayOfTargetMonth
+        : date.day;
+    return DateTime(targetYear, targetMonth, targetDay);
+  }
+
+  DateTime? _calculateNextMaintenanceDate(
+    String? rentalStartDateRaw,
+    int? cycleMonths,
+  ) {
+    final startDate = _parseDateOnly(rentalStartDateRaw);
+    if (startDate == null || cycleMonths == null || cycleMonths <= 0) {
+      return null;
+    }
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    int cycleCount = 1;
+    DateTime nextDate = _addMonths(startDate, cycleMonths * cycleCount);
+    while (nextDate.isBefore(today)) {
+      cycleCount++;
+      nextDate = _addMonths(startDate, cycleMonths * cycleCount);
+    }
+    return nextDate;
+  }
+
+  OrderRent? _getOrderRentForMachine(OrderModel machine) {
+    if (machine.id != null && _bloc.machineOrderRents[machine.id!] != null) {
+      return _bloc.machineOrderRents[machine.id!];
+    }
+    return machine.orderRent;
+  }
+
+  bool _isRentMachine(OrderModel machine) {
+    if (_getOrderRentForMachine(machine) != null) return true;
+    final label = machine.orderTypeLabel?.trim().toLowerCase() ?? '';
+    return label.contains('thuê');
+  }
+
+  DateTime? _getMachineNextReplacementDateTime(OrderModel machine) {
+    if (_isRentMachine(machine)) {
+      final orderRent = _getOrderRentForMachine(machine);
+      final int? maintainMonths = int.tryParse(
+        orderRent?.maintenanceCycleMonths?.trim() ?? '',
+      );
+      return _calculateNextMaintenanceDate(
+        orderRent?.rentalDate,
+        maintainMonths,
+      );
+    }
+
+    final cores = machine.productFilterCoresModel ?? [];
+    DateTime? earliestDate;
+    for (final core in cores) {
+      final dateOnly = _parseDateOnly(core.endTime);
+      if (dateOnly == null) continue;
+      if (earliestDate == null || dateOnly.isBefore(earliestDate)) {
+        earliestDate = dateOnly;
+      }
+    }
+    if (earliestDate != null) {
+      return earliestDate;
+    }
+
+    final orderCores = machine.orderFilterCoresModel ?? [];
+    for (final core in orderCores) {
+      final dateOnly = _parseDateOnly(core.replaceDatePromise);
+      if (dateOnly == null) continue;
+      if (earliestDate == null || dateOnly.isBefore(earliestDate)) {
+        earliestDate = dateOnly;
+      }
+    }
+    if (earliestDate != null) {
+      return earliestDate;
+    }
+
+    for (final element in _bloc.orderFilterCore) {
+      if (element.orderId == machine.id?.toString()) {
+        final parsed = _parseDateOnly(element.replaceDatePromise);
+        if (parsed != null) return parsed;
+      }
+    }
+    return null;
+  }
+
+  String _getMachineNextReplacementDate(OrderModel machine) {
+    final parsed = _getMachineNextReplacementDateTime(machine);
+    if (parsed != null) {
+      return DateFormat('dd/MM/yyyy').format(parsed);
+    }
+    if (_isRentMachine(machine)) {
+      return '';
+    }
+
+    for (final element in _bloc.orderFilterCore) {
+      if (element.orderId == machine.id?.toString()) {
+        return (element.replaceDatePromise ?? '').trim();
+      }
+    }
+    return '';
   }
 
   String _formatDatetime(String? dateTimeString) {

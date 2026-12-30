@@ -14,6 +14,7 @@ import 'package:socbay/utils/color_util.dart';
 import 'package:socbay/utils/context_extension.dart';
 import 'package:socbay/utils/image_util.dart';
 import 'package:socbay/widgets/button_widget.dart';
+import 'package:socbay/widgets/last_replace_date_filter_bar.dart';
 import 'package:socbay/widgets/loading_indicator.dart';
 import 'package:socbay/widgets/my_app_bar.dart';
 import 'package:socbay/widgets/text_field_default.dart';
@@ -38,6 +39,7 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
   final TextEditingController _productSearchController =
       TextEditingController();
   Timer? _searchDebounce;
+  String? _sortLastReplaceDate;
   List<TaskModel> userHistory = [];
 
   @override
@@ -74,9 +76,19 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
     _searchDebounce?.cancel();
     _searchDebounce = Timer(const Duration(milliseconds: 400), () {
       if (mounted) {
-        _bloc.add(HistoryidCScreenTabPressEvent(1, search: value));
+        _reloadProductsWithFilters();
       }
     });
+  }
+
+  void _reloadProductsWithFilters() {
+    _bloc.add(
+      HistoryidCScreenTabPressEvent(
+        1,
+        search: _productSearchController.text,
+        sortLastReplaceDate: _sortLastReplaceDate ?? '',
+      ),
+    );
   }
 
   @override
@@ -186,7 +198,7 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
   }
 
   Widget _buildProductsHistory() {
-    final hasSearch = _productSearchController.text.trim().isNotEmpty;
+    final hasActiveFilter = _productSearchController.text.trim().isNotEmpty;
     return Column(
       children: [
         Padding(
@@ -202,9 +214,9 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
               controller: _productSearchController,
               onChanged: _onProductSearchChanged,
               textInputAction: TextInputAction.search,
-              onSubmitted: (value) {
+              onSubmitted: (_) {
                 _searchDebounce?.cancel();
-                _bloc.add(HistoryidCScreenTabPressEvent(1, search: value));
+                _reloadProductsWithFilters();
               },
               style: const TextStyle(
                 fontSize: 13.5,
@@ -232,9 +244,7 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
                           _searchDebounce?.cancel();
                           _productSearchController.clear();
                           setState(() {});
-                          _bloc.add(
-                            HistoryidCScreenTabPressEvent(1, search: ''),
-                          );
+                          _reloadProductsWithFilters();
                         },
                       )
                     : null,
@@ -244,11 +254,26 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
             ),
           ),
         ),
+        LastReplaceDateFilterBar(
+          sortOrder: _sortLastReplaceDate,
+          onSortOrderChanged: (sort) {
+            setState(() {
+              _sortLastReplaceDate = sort;
+            });
+            _reloadProductsWithFilters();
+          },
+          onClearAll: () {
+            setState(() {
+              _sortLastReplaceDate = null;
+            });
+            _reloadProductsWithFilters();
+          },
+        ),
         Expanded(
           child: _bloc.lstMachine.isEmpty
               ? Center(
                   child: Text(
-                    hasSearch
+                    hasActiveFilter
                         ? 'Không tìm thấy sản phẩm phù hợp'
                         : 'Khách hàng chưa thay lõi',
                     style: const TextStyle(
@@ -498,6 +523,10 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
   Widget _buildItemMachineInUse(BuildContext context, int index) {
     OrderModel machine = _bloc.lstMachine[index];
     var dataFormat = _formatDatetime(machine.createdAt);
+    final lastReplaceDateText =
+        LastReplaceDateFilterBar.formatLastReplaceDateDisplay(
+          machine.lastReplaceDate,
+        );
     return ButtonWidget(
       onTap: () {
         print(_bloc.args['phone']);
@@ -666,6 +695,41 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
                               )),
                             ),
                           ),
+                          if (lastReplaceDateText != null)
+                            Align(
+                              alignment: Alignment.topLeft,
+                              child: Container(
+                                padding: EdgeInsets.only(
+                                  top: MediaQuery.of(context).size.width * 0.01,
+                                ),
+                                child: RichText(
+                                  softWrap: true,
+                                  maxLines: 2,
+                                  text: TextSpan(
+                                    children: [
+                                      const TextSpan(
+                                        text: 'Thay gần nhất: ',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          color: ColorUtil.bangladeshGreen,
+                                          decorationThickness: 1,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      TextSpan(
+                                        text: lastReplaceDateText,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.normal,
+                                          color: ColorUtil.raisinBlack,
+                                          decorationThickness: 1,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
                           if (machine.address != null &&
                               machine.address!.trim().isNotEmpty)
                             Align(

@@ -57,6 +57,7 @@ class _WarehouseScreenState extends State<WarehouseScreen>
   List<OrderWarehouseHistories> _filteredExportHistoryList = [];
 
   bool _sortDesc = true;
+  bool _onlyNegativeStock = false;
   final Map<int, bool> _expandedCards = {};
   DateTime _fromDate = DateTime(DateTime.now().year, DateTime.now().month, 1);
   DateTime _toDate = DateTime.now();
@@ -119,7 +120,9 @@ class _WarehouseScreenState extends State<WarehouseScreen>
         stockMatch = stock == filterStock;
       }
 
-      return nameMatch && stockMatch;
+      final bool negativeMatch = !_onlyNegativeStock || stock < 0;
+
+      return nameMatch && stockMatch && negativeMatch;
     }).toList();
 
     _filteredWarehouseList.sort((a, b) {
@@ -2632,6 +2635,12 @@ class _WarehouseScreenState extends State<WarehouseScreen>
 
         if (state is WarehouseLoadSuccess) {
           _allWarehouses = state.warehouseData.dataWasehouse ?? [];
+          final int negativeStockCount = _allWarehouses
+              .where((w) => _safeParseInt(w.quantityExist) < 0)
+              .length;
+          if (negativeStockCount == 0 && _onlyNegativeStock) {
+            _onlyNegativeStock = false;
+          }
           _updateFilteredWarehouseList();
 
           return Column(
@@ -2672,7 +2681,9 @@ class _WarehouseScreenState extends State<WarehouseScreen>
                       child: TextField(
                         controller: _stockFilterController,
                         style: const TextStyle(fontSize: 13),
-                        keyboardType: TextInputType.number,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          signed: true,
+                        ),
                         decoration: InputDecoration(
                           fillColor: Colors.white,
                           filled: true,
@@ -2737,8 +2748,11 @@ class _WarehouseScreenState extends State<WarehouseScreen>
                                   : null,
                             );
 
+                            final bool isNegativeStock = stock < 0;
                             Color accentColor = ColorUtil.bangladeshGreen;
-                            if (stock <= 0) {
+                            if (isNegativeStock) {
+                              accentColor = const Color(0xFFDC2626);
+                            } else if (stock == 0) {
                               accentColor = Colors.grey;
                             } else if (stock < 5) {
                               accentColor = Colors.orange;
@@ -2747,11 +2761,23 @@ class _WarehouseScreenState extends State<WarehouseScreen>
                             return Container(
                               margin: const EdgeInsets.only(bottom: 12),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: isNegativeStock
+                                    ? const Color(0xFFFEF2F2)
+                                    : Colors.white,
                                 borderRadius: BorderRadius.circular(12),
+                                border: isNegativeStock
+                                    ? Border.all(
+                                        color: const Color(0xFFFCA5A5),
+                                        width: 1.2,
+                                      )
+                                    : null,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: Colors.black.withValues(alpha: 0.03),
+                                    color: isNegativeStock
+                                        ? const Color(
+                                            0xFFDC2626,
+                                          ).withValues(alpha: 0.08)
+                                        : Colors.black.withValues(alpha: 0.03),
                                     blurRadius: 8,
                                     offset: const Offset(0, 2),
                                   ),
@@ -2826,15 +2852,76 @@ class _WarehouseScreenState extends State<WarehouseScreen>
                                                     Text(
                                                       product?.name ??
                                                           'Sản phẩm không tên',
-                                                      style: const TextStyle(
+                                                      style: TextStyle(
                                                         fontWeight:
                                                             FontWeight.bold,
                                                         fontSize: 14,
+                                                        color: isNegativeStock
+                                                            ? const Color(
+                                                                0xFF991B1B,
+                                                              )
+                                                            : Colors.black87,
                                                       ),
                                                       maxLines: 2,
                                                       overflow:
                                                           TextOverflow.ellipsis,
                                                     ),
+                                                    if (isNegativeStock) ...[
+                                                      const SizedBox(height: 6),
+                                                      Container(
+                                                        padding:
+                                                            const EdgeInsets.symmetric(
+                                                              horizontal: 8,
+                                                              vertical: 4,
+                                                            ),
+                                                        decoration: BoxDecoration(
+                                                          color: const Color(
+                                                            0xFFFEE2E2,
+                                                          ),
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                6,
+                                                              ),
+                                                          border: Border.all(
+                                                            color: const Color(
+                                                              0xFFFCA5A5,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                        child: Row(
+                                                          mainAxisSize:
+                                                              MainAxisSize.min,
+                                                          children: [
+                                                            const Icon(
+                                                              Icons
+                                                                  .error_outline_rounded,
+                                                              size: 14,
+                                                              color: Color(
+                                                                0xFFDC2626,
+                                                              ),
+                                                            ),
+                                                            const SizedBox(
+                                                              width: 4,
+                                                            ),
+                                                            Flexible(
+                                                              child: Text(
+                                                                'Tồn kho âm (${stock.abs()} sp) — Cần nhập bù vào kho',
+                                                                style: const TextStyle(
+                                                                  color: Color(
+                                                                    0xFFDC2626,
+                                                                  ),
+                                                                  fontSize:
+                                                                      11.5,
+                                                                  fontWeight:
+                                                                      FontWeight
+                                                                          .w600,
+                                                                ),
+                                                              ),
+                                                            ),
+                                                          ],
+                                                        ),
+                                                      ),
+                                                    ],
                                                     const SizedBox(height: 4),
                                                     Text(
                                                       'Mã: ${product?.productCode ?? 'N/A'}',

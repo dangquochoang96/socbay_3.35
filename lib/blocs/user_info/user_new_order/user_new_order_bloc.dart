@@ -84,6 +84,7 @@ class UserNewOrderBloc extends Bloc<UserNewOrderEvent, UserNewOrderState> {
         List<String> listReplaceDate = [];
         List<String> listNextDate = [];
         List<String> listPrice = [];
+        List<int?> listCoreProductIds = [];
         var lst1 = event.lstNew;
         var lst2 = event.lstMaintain;
         for (OrderFilterCoreModel filterCore in lst1) {
@@ -110,6 +111,11 @@ class UserNewOrderBloc extends Bloc<UserNewOrderEvent, UserNewOrderState> {
                   : "",
             );
             listPrice.add(filterCore.price ?? "0");
+            listCoreProductIds.add(
+              filterCore.coreProductId != null && filterCore.coreProductId! > 0
+                  ? filterCore.coreProductId
+                  : null,
+            );
           }
         }
         for (OrderFilterCoreModel filterCore in lst2) {
@@ -127,6 +133,11 @@ class UserNewOrderBloc extends Bloc<UserNewOrderEvent, UserNewOrderState> {
                   : "",
             );
             listPrice.add(filterCore.price ?? "0");
+            listCoreProductIds.add(
+              filterCore.coreProductId != null && filterCore.coreProductId! > 0
+                  ? filterCore.coreProductId
+                  : null,
+            );
           }
         }
         //Add cores
@@ -150,6 +161,7 @@ class UserNewOrderBloc extends Bloc<UserNewOrderEvent, UserNewOrderState> {
           'name': listCoresName,
           'corePrice': listPrice,
           'listCores': listFilterId,
+          'coreProductIds': listCoreProductIds,
           "images": images,
           'address': App.instance.userApp?.address.toString(),
         };

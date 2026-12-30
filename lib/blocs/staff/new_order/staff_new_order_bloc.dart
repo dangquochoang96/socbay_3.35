@@ -30,6 +30,8 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
   List<OrderModel> listProducts = [];
   List<ProductModel> listProductsAll = [];
   bool isLoading = false;
+  bool isLoadingProducts = true;
+  bool isLoadingProductsAll = true;
   int total = 0,
       chietKhau = 0,
       subSavePoint = 0,
@@ -65,10 +67,14 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
   ) async {
     paymentType = null;
     if (args['id'] == null) {
+      isLoadingProducts = false;
+      isLoadingProductsAll = false;
       return;
     }
     try {
       isLoading = true;
+      isLoadingProducts = true;
+      isLoadingProductsAll = true;
       emit(StaffNewOrderInitialState());
       //Get info task
       var url = isRent
@@ -157,9 +163,18 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
         }
         isLoading = false;
         emit(StaffNewOrderInitialState());
+      } else {
+        isLoading = false;
+        isLoadingProducts = false;
+        isLoadingProductsAll = false;
+        emit(StaffNewOrderInitialState());
       }
     } catch (ex) {
       LoggerUtil.log(ex.toString());
+      isLoading = false;
+      isLoadingProducts = false;
+      isLoadingProductsAll = false;
+      emit(StaffNewOrderInitialState());
     }
   }
 
@@ -178,11 +193,12 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
         listProducts = List<OrderModel>.from(
           m["listProducts"].map((model) => OrderModel.fromJson(model)),
         );
-        emit(StaffNewOrderGetListProductsSuccessState());
-        emit(StaffNewOrderGetListProductsAllSuccessState());
       }
     } catch (exception) {
       LoggerUtil.log(exception.toString());
+    } finally {
+      isLoadingProducts = false;
+      emit(StaffNewOrderGetListProductsSuccessState());
     }
   }
 
@@ -201,10 +217,12 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
           l["data"].map((model) => ProductModel.fromJson(model)),
         );
         LoggerUtil.log(jsonEncode(listProductsAll));
-        emit(StaffNewOrderGetListProductsAllSuccessState());
       }
     } catch (exception) {
       LoggerUtil.log(exception.toString());
+    } finally {
+      isLoadingProductsAll = false;
+      emit(StaffNewOrderGetListProductsAllSuccessState());
     }
   }
 
@@ -280,6 +298,7 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
         List<String> listQuantities = [];
         List<String> listCoreNumbers = [];
         List<String> listReplacementTime = [];
+        List<int?> listCoreProductIds = [];
         var lst1 = event.lstNew;
         for (OrderFilterCoreModel filterCore in lst1) {
           if (filterCore.name != null && filterCore.name != '') {
@@ -316,6 +335,11 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
                   : "0",
             );
             listReplacementTime.add(filterCore.replacementTime ?? "");
+            listCoreProductIds.add(
+              filterCore.coreProductId != null && filterCore.coreProductId! > 0
+                  ? filterCore.coreProductId
+                  : null,
+            );
           }
         }
         //Add cores
@@ -345,6 +369,7 @@ class StaffNewOrderBloc extends Bloc<StaffNewOrderEvent, StaffNewOrderState> {
           'quantities': listQuantities,
           'quantity': listQuantities,
           'coreNumbers': listCoreNumbers,
+          'coreProductIds': listCoreProductIds,
           if (listReplacementTime.any((e) => e.isNotEmpty))
             'replacement_time': listReplacementTime.join(','),
           "images": images,

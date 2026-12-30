@@ -15,7 +15,6 @@ import 'package:socbay/config/app_config.dart';
 import 'package:socbay/constants/constants.dart';
 import 'package:socbay/data/event_bus/event_bus_event.dart';
 import 'package:socbay/data/model/home_service_model.dart';
-import 'package:socbay/data/model/order_detail_model.dart';
 import 'package:socbay/routes.dart';
 import 'package:socbay/services/location_tracking_service.dart';
 import 'package:socbay/utils/context_extension.dart';
@@ -1087,21 +1086,6 @@ class _HomeScreenState extends State<HomeScreen> {
               context,
               Routes.feedbackScreen,
               arguments: {"fbId": "0", "orderId": "0"},
-            );
-          } else if (index == 3) {
-            Navigator.pushNamed(
-              context,
-              Routes.coreReplacementServiceScreen,
-              arguments: {
-                "orderDetail": OrderDetailModel(
-                  id: int.parse(
-                    (_bloc.orderFilterCore.isNotEmpty
-                            ? _bloc.orderFilterCore[0].orderId
-                            : null) ??
-                        "0",
-                  ),
-                ),
-              },
             );
           }
         } else if (!isAdminOrSuperAdmin && user?.isUserRole() == true) {

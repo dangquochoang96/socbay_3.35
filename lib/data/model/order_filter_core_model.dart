@@ -15,6 +15,7 @@ class OrderFilterCoreModel {
   final int? quantity;
   final String? coreNumber;
   final String? replacementTime;
+  final int? coreProductId;
 
   String createdDateConvert() {
     if (createdAt == null) {
@@ -39,6 +40,7 @@ class OrderFilterCoreModel {
     this.quantity,
     this.coreNumber,
     this.replacementTime,
+    this.coreProductId,
   });
 
   factory OrderFilterCoreModel.fromJson(Map<String, dynamic> json) =>
@@ -80,6 +82,9 @@ class OrderFilterCoreModel {
         coreNumber:
             json['core_number']?.toString() ?? json['coreNumbers']?.toString(),
         replacementTime: json['replacement_time']?.toString(),
+        coreProductId: json['core_product_id'] is int
+            ? json['core_product_id'] as int
+            : int.tryParse(json['core_product_id']?.toString() ?? ''),
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -97,5 +102,6 @@ class OrderFilterCoreModel {
     'quantity': quantity,
     'core_number': coreNumber,
     'replacement_time': replacementTime,
+    'core_product_id': coreProductId,
   };
 }

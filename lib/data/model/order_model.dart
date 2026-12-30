@@ -33,6 +33,7 @@ class OrderModel {
   final String? address;
   final String? productDetailCode;
   final String? orderTypeLabel;
+  final String? lastReplaceDate;
   final MachineModel? product;
   final List<OrderFilterCoreModel>? orderFilterCoresModel;
   final OrderRent? orderRent;
@@ -55,6 +56,7 @@ class OrderModel {
     this.address,
     this.productDetailCode,
     this.orderTypeLabel,
+    this.lastReplaceDate,
     this.orderFilterCoresModel,
     this.productFilterCoresModel,
   });
@@ -85,6 +87,14 @@ class OrderModel {
       }
     }
 
+    final rawLastReplaceDate = json['last_replace_date']?.toString().trim();
+    final String? parsedLastReplaceDate =
+        (rawLastReplaceDate == null ||
+            rawLastReplaceDate.isEmpty ||
+            rawLastReplaceDate.contains('-0001'))
+        ? null
+        : rawLastReplaceDate;
+
     return OrderModel(
       id: _asInt(json['id']),
       orderId: json['order_id']?.toString(),
@@ -98,6 +108,7 @@ class OrderModel {
       address: json['address']?.toString(),
       productDetailCode: json['product_detail_code']?.toString(),
       orderTypeLabel: json['order_type_label']?.toString(),
+      lastReplaceDate: parsedLastReplaceDate,
       product: productJson != null ? MachineModel.fromJson(productJson) : null,
       orderFilterCoresModel: orderFilterCoresJson
           ?.map(_asMap)
@@ -129,6 +140,7 @@ class OrderModel {
     'address': address,
     'product_detail_code': productDetailCode,
     'order_type_label': orderTypeLabel,
+    'last_replace_date': lastReplaceDate,
     'order_filter_core': orderFilterCoresModel,
     'order_rent': orderRent,
     'product_filter_cores': productFilterCoresModel,

@@ -24,6 +24,11 @@ class HistoryidCScreenBloc
   List<OrderModel> lstMachine = [];
   List<UserModel> lsUserModel = [];
   String productSearch = '';
+  String productAddress = '';
+  String productName = '';
+  String lastReplaceDateFrom = '';
+  String lastReplaceDateTo = '';
+  String sortLastReplaceDate = '';
 
   int subSavePoint = 0;
   TaskModel? taskModel;
@@ -95,13 +100,44 @@ class HistoryidCScreenBloc
       if (event.search != null) {
         productSearch = event.search!.trim();
       }
+      if (event.address != null) {
+        productAddress = event.address!.trim();
+      }
+      if (event.productName != null) {
+        productName = event.productName!.trim();
+      }
+      if (event.lastReplaceDateFrom != null) {
+        lastReplaceDateFrom = event.lastReplaceDateFrom!.trim();
+      }
+      if (event.lastReplaceDateTo != null) {
+        lastReplaceDateTo = event.lastReplaceDateTo!.trim();
+      }
+      if (event.sortLastReplaceDate != null) {
+        sortLastReplaceDate = event.sortLastReplaceDate!.trim();
+      }
       try {
-        final queryParams = productSearch.isNotEmpty
-            ? {'search': productSearch}
-            : null;
+        final Map<String, String> queryParams = {};
+        if (productSearch.isNotEmpty) {
+          queryParams['search'] = productSearch;
+        }
+        if (productAddress.isNotEmpty) {
+          queryParams['address'] = productAddress;
+        }
+        if (productName.isNotEmpty) {
+          queryParams['product_name'] = productName;
+        }
+        if (lastReplaceDateFrom.isNotEmpty) {
+          queryParams['last_replace_date_from'] = lastReplaceDateFrom;
+        }
+        if (lastReplaceDateTo.isNotEmpty) {
+          queryParams['last_replace_date_to'] = lastReplaceDateTo;
+        }
+        if (sortLastReplaceDate == 'desc' || sortLastReplaceDate == 'asc') {
+          queryParams['sort_last_replace_date'] = sortLastReplaceDate;
+        }
         var url = AppConfig.instance.apiUri(
           ApiEndpoints.userProducts(args['id']),
-          queryParams,
+          queryParams.isNotEmpty ? queryParams : null,
         );
         print(AppConfig.instance.apiUrl(ApiEndpoints.userProducts(args['id'])));
 

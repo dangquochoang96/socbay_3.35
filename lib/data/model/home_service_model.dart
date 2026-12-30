@@ -66,11 +66,6 @@ class HomeServiceModel {
       des: 'Góp ý & khiếu nại',
       name: 'GÓP Ý & KHIẾU NẠI',
     ),
-    HomeServiceModel(
-      image: Images.iconReplace,
-      des: 'Ngày thay tiếp theo',
-      name: 'NGÀY THAY TIẾP THEO',
-    ),
   ];
   static List<HomeServiceModel> staffServiceList = [
     HomeServiceModel(
