@@ -523,9 +523,9 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
   Widget _buildItemMachineInUse(BuildContext context, int index) {
     OrderModel machine = _bloc.lstMachine[index];
     var dataFormat = _formatDatetime(machine.createdAt);
-    final lastReplaceDateText =
+    final nextReplaceDateText =
         LastReplaceDateFilterBar.formatLastReplaceDateDisplay(
-          machine.lastReplaceDate,
+          machine.nextReplaceDate,
         );
     return ButtonWidget(
       onTap: () {
@@ -695,7 +695,7 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
                               )),
                             ),
                           ),
-                          if (lastReplaceDateText != null)
+                          if (nextReplaceDateText != null)
                             Align(
                               alignment: Alignment.topLeft,
                               child: Container(
@@ -708,7 +708,7 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
                                   text: TextSpan(
                                     children: [
                                       const TextSpan(
-                                        text: 'Thay gần nhất: ',
+                                        text: 'Ngày hẹn thay lõi: ',
                                         style: TextStyle(
                                           fontWeight: FontWeight.bold,
                                           color: ColorUtil.bangladeshGreen,
@@ -717,7 +717,7 @@ class _HistoryidCScreenState extends State<HistoryidCScreen>
                                         ),
                                       ),
                                       TextSpan(
-                                        text: lastReplaceDateText,
+                                        text: nextReplaceDateText,
                                         style: const TextStyle(
                                           fontWeight: FontWeight.normal,
                                           color: ColorUtil.raisinBlack,

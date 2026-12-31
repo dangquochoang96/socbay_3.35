@@ -33,7 +33,7 @@ class OrderModel {
   final String? address;
   final String? productDetailCode;
   final String? orderTypeLabel;
-  final String? lastReplaceDate;
+  final String? nextReplaceDate;
   final MachineModel? product;
   final List<OrderFilterCoreModel>? orderFilterCoresModel;
   final OrderRent? orderRent;
@@ -56,7 +56,7 @@ class OrderModel {
     this.address,
     this.productDetailCode,
     this.orderTypeLabel,
-    this.lastReplaceDate,
+    this.nextReplaceDate,
     this.orderFilterCoresModel,
     this.productFilterCoresModel,
   });
@@ -87,13 +87,18 @@ class OrderModel {
       }
     }
 
-    final rawLastReplaceDate = json['last_replace_date']?.toString().trim();
-    final String? parsedLastReplaceDate =
-        (rawLastReplaceDate == null ||
-            rawLastReplaceDate.isEmpty ||
-            rawLastReplaceDate.contains('-0001'))
+    final rawNextReplaceDate =
+        (json['next_replace_date'] ??
+                json['replace_date_promise'] ??
+                json['last_replace_date'])
+            ?.toString()
+            .trim();
+    final String? parsedNextReplaceDate =
+        (rawNextReplaceDate == null ||
+            rawNextReplaceDate.isEmpty ||
+            rawNextReplaceDate.contains('-0001'))
         ? null
-        : rawLastReplaceDate;
+        : rawNextReplaceDate;
 
     return OrderModel(
       id: _asInt(json['id']),
@@ -108,7 +113,7 @@ class OrderModel {
       address: json['address']?.toString(),
       productDetailCode: json['product_detail_code']?.toString(),
       orderTypeLabel: json['order_type_label']?.toString(),
-      lastReplaceDate: parsedLastReplaceDate,
+      nextReplaceDate: parsedNextReplaceDate,
       product: productJson != null ? MachineModel.fromJson(productJson) : null,
       orderFilterCoresModel: orderFilterCoresJson
           ?.map(_asMap)
@@ -140,7 +145,7 @@ class OrderModel {
     'address': address,
     'product_detail_code': productDetailCode,
     'order_type_label': orderTypeLabel,
-    'last_replace_date': lastReplaceDate,
+    'next_replace_date': nextReplaceDate,
     'order_filter_core': orderFilterCoresModel,
     'order_rent': orderRent,
     'product_filter_cores': productFilterCoresModel,

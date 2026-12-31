@@ -40,7 +40,7 @@ class LastReplaceDateFilterBar extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           const Text(
-            'Ngày thay lõi: ',
+            'Hẹn thay lõi: ',
             style: TextStyle(
               fontSize: 13,
               fontWeight: FontWeight.w500,

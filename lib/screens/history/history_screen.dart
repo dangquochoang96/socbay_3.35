@@ -258,6 +258,27 @@ class _HistoryScreenState extends State<HistoryScreen>
             _reloadProductsWithFilters();
           },
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.water_drop_outlined,
+                size: 16,
+                color: ColorUtil.bangladeshGreen,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                'Tổng số máy: ${_bloc.lstMachine.length}',
+                style: const TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: ColorUtil.bangladeshGreen,
+                ),
+              ),
+            ],
+          ),
+        ),
         Expanded(
           child: _bloc.lstMachine.isEmpty
               ? Center(
@@ -526,10 +547,6 @@ class _HistoryScreenState extends State<HistoryScreen>
     final String nextDateText = nextDate != null
         ? DateFormat('dd/MM/yyyy').format(nextDate)
         : _getMachineNextReplacementDate(machine);
-    final String? lastReplaceDateText =
-        LastReplaceDateFilterBar.formatLastReplaceDateDisplay(
-          machine.lastReplaceDate,
-        );
 
     final DateTime now = DateTime.now();
     final DateTime today = DateTime(now.year, now.month, now.day);
@@ -633,7 +650,8 @@ class _HistoryScreenState extends State<HistoryScreen>
                                 vertical: 3,
                               ),
                               decoration: BoxDecoration(
-                                color: machine.orderTypeLabel!
+                                color:
+                                    machine.orderTypeLabel!
                                         .toLowerCase()
                                         .contains('thuê')
                                     ? const Color(0xFFEFF6FF)
@@ -645,7 +663,8 @@ class _HistoryScreenState extends State<HistoryScreen>
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
-                                  color: machine.orderTypeLabel!
+                                  color:
+                                      machine.orderTypeLabel!
                                           .toLowerCase()
                                           .contains('thuê')
                                       ? const Color(0xFF1D4ED8)
@@ -667,9 +686,8 @@ class _HistoryScreenState extends State<HistoryScreen>
                     'Loại đơn',
                     machine.orderTypeLabel!.trim(),
                     labelWidth: 132,
-                    valueColor: machine.orderTypeLabel!
-                            .toLowerCase()
-                            .contains('thuê')
+                    valueColor:
+                        machine.orderTypeLabel!.toLowerCase().contains('thuê')
                         ? const Color(0xFF1D4ED8)
                         : ColorUtil.bangladeshGreen,
                     isBoldValue: true,
@@ -684,23 +702,12 @@ class _HistoryScreenState extends State<HistoryScreen>
                   valueColor: ColorUtil.bangladeshGreen,
                   isBoldValue: true,
                 ),
-                if (lastReplaceDateText != null) ...[
-                  const SizedBox(height: 8),
-                  _buildHistoryInfoRow(
-                    Icons.history_outlined,
-                    'Thay gần nhất',
-                    lastReplaceDateText,
-                    labelWidth: 132,
-                    valueColor: ColorUtil.raisinBlack,
-                    isBoldValue: true,
-                  ),
-                ],
                 const SizedBox(height: 8),
                 _buildHistoryInfoRow(
                   isOverdue
                       ? Icons.warning_amber_rounded
                       : Icons.event_available_outlined,
-                  'Ngày thay tiếp theo',
+                  'Ngày hẹn thay lõi',
                   nextDateText.isNotEmpty ? nextDateText : 'Chưa cập nhật',
                   labelWidth: 132,
                   valueColor: nextDateColor,
@@ -893,41 +900,62 @@ class _HistoryScreenState extends State<HistoryScreen>
     return label.contains('thuê');
   }
 
+  DateTime? _pickRepresentativeScheduleDate(List<DateTime> dates) {
+    if (dates.isEmpty) return null;
+    dates.sort();
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    for (final date in dates) {
+      if (!date.isBefore(today)) {
+        return date;
+      }
+    }
+    return dates.last;
+  }
+
   DateTime? _getMachineNextReplacementDateTime(OrderModel machine) {
+    // Ưu tiên ngày hẹn lịch đã tính đồng bộ từ backend (next_replace_date)
+    final apiNextDate = _parseDateOnly(machine.nextReplaceDate);
+    if (apiNextDate != null) {
+      return apiNextDate;
+    }
+
     if (_isRentMachine(machine)) {
       final orderRent = _getOrderRentForMachine(machine);
-      final int? maintainMonths = int.tryParse(
-        orderRent?.maintenanceCycleMonths?.trim() ?? '',
-      );
-      return _calculateNextMaintenanceDate(
-        orderRent?.rentalDate,
-        maintainMonths,
-      );
-    }
-
-    final cores = machine.productFilterCoresModel ?? [];
-    DateTime? earliestDate;
-    for (final core in cores) {
-      final dateOnly = _parseDateOnly(core.endTime);
-      if (dateOnly == null) continue;
-      if (earliestDate == null || dateOnly.isBefore(earliestDate)) {
-        earliestDate = dateOnly;
+      final rawCycle = orderRent?.maintenanceCycleMonths?.trim();
+      final int? parsedCycle = (rawCycle == null || rawCycle.isEmpty)
+          ? 3
+          : int.tryParse(rawCycle);
+      if (parsedCycle == null || parsedCycle <= 0) {
+        return null;
       }
-    }
-    if (earliestDate != null) {
-      return earliestDate;
+      final startRaw = (orderRent?.rentalDate?.trim().isNotEmpty ?? false)
+          ? orderRent!.rentalDate
+          : (machine.ngaymua ?? machine.createdAt);
+      return _calculateNextMaintenanceDate(startRaw, parsedCycle);
     }
 
-    final orderCores = machine.orderFilterCoresModel ?? [];
-    for (final core in orderCores) {
+    // Đơn dịch vụ: ưu tiên OrderFilterCores (replace_date_promise), fallback OrderDetails (product_filter_cores.end_time)
+    final orderCoreDates = <DateTime>[];
+    for (final core in machine.orderFilterCoresModel ?? []) {
       final dateOnly = _parseDateOnly(core.replaceDatePromise);
-      if (dateOnly == null) continue;
-      if (earliestDate == null || dateOnly.isBefore(earliestDate)) {
-        earliestDate = dateOnly;
+      if (dateOnly != null) {
+        orderCoreDates.add(dateOnly);
       }
     }
-    if (earliestDate != null) {
-      return earliestDate;
+    if (orderCoreDates.isNotEmpty) {
+      return _pickRepresentativeScheduleDate(orderCoreDates);
+    }
+
+    final detailCoreDates = <DateTime>[];
+    for (final core in machine.productFilterCoresModel ?? []) {
+      final dateOnly = _parseDateOnly(core.endTime);
+      if (dateOnly != null) {
+        detailCoreDates.add(dateOnly);
+      }
+    }
+    if (detailCoreDates.isNotEmpty) {
+      return _pickRepresentativeScheduleDate(detailCoreDates);
     }
 
     for (final element in _bloc.orderFilterCore) {

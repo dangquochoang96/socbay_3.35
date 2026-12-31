@@ -88,13 +88,13 @@ class HistoryScreenBloc extends Bloc<HistoryScreenEvent, HistoryScreenState> {
           queryParams['product_name'] = productName;
         }
         if (lastReplaceDateFrom.isNotEmpty) {
-          queryParams['last_replace_date_from'] = lastReplaceDateFrom;
+          queryParams['next_replace_date_from'] = lastReplaceDateFrom;
         }
         if (lastReplaceDateTo.isNotEmpty) {
-          queryParams['last_replace_date_to'] = lastReplaceDateTo;
+          queryParams['next_replace_date_to'] = lastReplaceDateTo;
         }
         if (sortLastReplaceDate == 'desc' || sortLastReplaceDate == 'asc') {
-          queryParams['sort_last_replace_date'] = sortLastReplaceDate;
+          queryParams['sort_next_replace_date'] = sortLastReplaceDate;
         }
         var url = AppConfig.instance.apiUri(
           ApiEndpoints.userProducts(App.instance.userApp?.id),
