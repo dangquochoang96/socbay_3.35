@@ -57,9 +57,13 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
   List<String> _ktvWarehouseCores = [];
   List<String> _ktvWarehouseCoreOnlyItems = [];
   List<String> _ktvWarehouseOtherServiceItems = [];
+  List<String> _ktvWarehouseMachineItems = [];
   Map<String, String> _ktvWarehouseCategoryByName = {};
   Map<String, int> _ktvWarehouseProductIdByName = {};
+  Map<String, int> _ktvWarehouseQtyByName = {};
   bool _isLoadingWarehouse = false;
+  bool _isSelectedNewMachineFromWarehouse = false;
+  bool _hasUserSelectedNewMachineSource = false;
 
   bool _isCoreCategory(String? categoryName) {
     final lower = (categoryName ?? '').trim().toLowerCase();
@@ -71,6 +75,14 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     final lower = (categoryName ?? '').trim().toLowerCase();
     if (lower.isEmpty) return false;
     return lower.contains('máy lọc nước');
+  }
+
+  bool _isInstallMachineCategory(String? categoryName) {
+    final lower = (categoryName ?? '').trim().toLowerCase();
+    if (lower.isEmpty) return false;
+    return lower.contains('máy lọc nước') ||
+        lower.contains('ion kiềm') ||
+        lower.contains('lọc tổng');
   }
 
   bool _isAllowedInOtherServiceCategory(String? categoryName) {
@@ -148,22 +160,11 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
         KeyValue(
           TextEditingController(text: defaultCoreName),
           TextEditingController(text: defaultPrice),
+          null,
+          [],
+          true,
         ),
       );
-      final bool isMachineInstall =
-          initTaskType == 4 ||
-          initTaskType == 9 ||
-          initTaskType == 11 ||
-          initTaskType == 12;
-      if (isMachineInstall) {
-        final initialMachineName = _getSelectedMachineName();
-        lstKeyValueCores.add(
-          KeyValue(
-            TextEditingController(text: initialMachineName),
-            TextEditingController(text: defaultPrice),
-          ),
-        );
-      }
     }
     _hadReplacementCores = _hasReplacementCores;
     if (_hadReplacementCores &&
@@ -176,11 +177,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     _fetchKtvWarehouse();
     currentSelectedProductAllValue.addListener(() {
       _syncSelectedMachineToCoreTable();
-      if (_listProductsAll
-          .where(
-            (element) => element.name == currentSelectedProductAllValue.text,
-          )
-          .isNotEmpty) {
+      if (_getSelectedNewMachineProductId() > 0) {
         setState(() {
           _currentSelectedProductValue = 0;
           _showRentalDetails = true;
@@ -229,8 +226,10 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
           final List<String> items = [];
           final List<String> coreOnlyItems = [];
           final List<String> otherServiceItems = [];
+          final List<String> machineItems = [];
           final Map<String, String> categoryByName = {};
           final Map<String, int> productIdByName = {};
+          final Map<String, int> qtyByName = {};
           for (var wh in whList) {
             final name = wh.product?.name;
             final qtyExist =
@@ -242,6 +241,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
               final int? productId =
                   wh.product?.id ?? int.tryParse(wh.productId ?? '');
               items.add(name);
+              qtyByName[normalizedKey] =
+                  (qtyByName[normalizedKey] ?? 0) + qtyExist;
               if (categoryName.isNotEmpty) {
                 categoryByName[normalizedKey] = categoryName;
               }
@@ -254,6 +255,12 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
               if (_isAllowedInOtherServiceCategory(categoryName)) {
                 otherServiceItems.add(name);
               }
+              if (_isInstallMachineCategory(categoryName) &&
+                  !machineItems.any(
+                    (e) => e.trim().toLowerCase() == normalizedKey,
+                  )) {
+                machineItems.add(name);
+              }
             }
           }
 
@@ -261,9 +268,23 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
             _ktvWarehouseCores = items;
             _ktvWarehouseCoreOnlyItems = coreOnlyItems;
             _ktvWarehouseOtherServiceItems = otherServiceItems;
+            _ktvWarehouseMachineItems = machineItems;
             _ktvWarehouseCategoryByName = categoryByName;
             _ktvWarehouseProductIdByName = productIdByName;
+            _ktvWarehouseQtyByName = qtyByName;
             _isLoadingWarehouse = false;
+            if (_isMachineInstallTask &&
+                !_hasUserSelectedNewMachineSource &&
+                currentSelectedProductAllValue.text.trim().isNotEmpty) {
+              final String currentKey = currentSelectedProductAllValue.text
+                  .trim()
+                  .toLowerCase();
+              final bool inWarehouseMachines = machineItems.any(
+                (e) => e.trim().toLowerCase() == currentKey,
+              );
+              _isSelectedNewMachineFromWarehouse = inWarehouseMachines;
+              _syncSelectedMachineToCoreTable();
+            }
           });
         } else {
           setState(() {
@@ -298,6 +319,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     return type == 4 || type == 8 || type == 9 || type == 11 || type == 12;
   }
 
+  bool get _isAssistantFilterInstallTask => _currentTaskType == 10;
+
   bool get _hasHistoryMachine => _listProducts.any(
     (sv) =>
         (sv.id ?? 0) != 0 &&
@@ -307,7 +330,10 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
   );
 
   bool get _canAddNewMachineOnExistingTask =>
-      !widget.isRent && _hasHistoryMachine && !_isNewInstallTask;
+      !widget.isRent &&
+      _hasHistoryMachine &&
+      !_isNewInstallTask &&
+      !_isAssistantFilterInstallTask;
 
   bool get _isSelectedNewMachineMode =>
       _canAddNewMachineOnExistingTask &&
@@ -316,7 +342,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
               currentSelectedProductAllValue.text.trim().isNotEmpty));
 
   bool get _isNewMachineMaintainMode =>
-      _isNewInstallTask || !_hasHistoryMachine || _isSelectedNewMachineMode;
+      !_isAssistantFilterInstallTask &&
+      (_isNewInstallTask || !_hasHistoryMachine || _isSelectedNewMachineMode);
 
   void _enterAddNewMachineMode({bool openPicker = true}) {
     if (!_canAddNewMachineOnExistingTask) return;
@@ -377,8 +404,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
         type == 2 ||
         type == 3 ||
         type == 5 ||
-        type == 6 ||
-        type == 7;
+        type == 7 ||
+        type == 10;
   }
 
   int _getNextAvailableCoreNumber() {
@@ -496,12 +523,31 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
   ProductModel? _getSelectedNewMachineProduct() {
     final String selectedName = currentSelectedProductAllValue.text.trim();
     if (selectedName.isEmpty) return null;
+    final String normalizedName = selectedName.toLowerCase();
     for (final item in _listProductsAll) {
       if ((item.name ?? '').trim() == selectedName) {
         return item;
       }
     }
+    final int? warehouseId = _ktvWarehouseProductIdByName[normalizedName];
+    for (final item in _listProductsAll) {
+      if ((warehouseId != null && warehouseId > 0 && item.id == warehouseId) ||
+          (item.name ?? '').trim().toLowerCase() == normalizedName) {
+        return item;
+      }
+    }
     return null;
+  }
+
+  int _getSelectedNewMachineProductId() {
+    if (_isAssistantFilterInstallTask) return 0;
+    final ProductModel? selectedProduct = _getSelectedNewMachineProduct();
+    if (selectedProduct != null && (selectedProduct.id ?? 0) > 0) {
+      return selectedProduct.id!;
+    }
+    final String selectedName = currentSelectedProductAllValue.text.trim();
+    if (selectedName.isEmpty) return 0;
+    return _ktvWarehouseProductIdByName[selectedName.toLowerCase()] ?? 0;
   }
 
   void _refreshNewMachineMaintainDates() {
@@ -682,7 +728,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     if (item.productId != null && item.productId! > 0) {
       return item.productId;
     }
-    final int? warehouseId = _ktvWarehouseProductIdByName[rawName.toLowerCase()];
+    final int? warehouseId =
+        _ktvWarehouseProductIdByName[rawName.toLowerCase()];
     if (warehouseId != null && warehouseId > 0) {
       return warehouseId;
     }
@@ -690,7 +737,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
   }
 
   void _applyProductCoreNameToRow(KeyValue row, {bool onlyIfEmpty = true}) {
-    if (!_isCoreConfigTask || row.isOtherService || row.selectedCores.isEmpty) {
+    if (row.isOtherService || row.selectedCores.isEmpty) {
       return;
     }
     if (onlyIfEmpty && row.key.text.trim().isNotEmpty) {
@@ -704,11 +751,10 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
   }
 
   void _autoFillReplacementCoreNames({bool onlyIfEmpty = true}) {
-    if (!_isCoreConfigTask) return;
     final bool hasDefaultCore = _getDefaultCoreName() != null;
     for (int i = 0; i < lstKeyValueCores.length; i++) {
       final bool isFixedFirstRow = hasDefaultCore && i == 0;
-      final bool isFixedMachineRow = _isMachineInstallTask && i == 1;
+      final bool isFixedMachineRow = lstKeyValueCores[i].isFixedMachineRow;
       if (isFixedFirstRow || isFixedMachineRow) continue;
       _applyProductCoreNameToRow(lstKeyValueCores[i], onlyIfEmpty: onlyIfEmpty);
     }
@@ -910,18 +956,36 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
           KeyValue(
             TextEditingController(text: defaultCoreName),
             TextEditingController(text: defaultPrice),
+            null,
+            [],
+            true,
           ),
         );
       }
-    } else if (defaultCoreName != null &&
-        lstKeyValueCores[0].key.text.isEmpty) {
-      lstKeyValueCores[0].key.text = defaultCoreName;
+    } else if (defaultCoreName != null) {
+      lstKeyValueCores[0].isOtherService = true;
+      if (lstKeyValueCores[0].key.text.isEmpty) {
+        lstKeyValueCores[0].key.text = defaultCoreName;
+      }
     }
 
-    if (lstKeyValueCores.isNotEmpty) {
-      final int? selectedMachineProductId =
-          _getSelectedNewMachineProduct()?.id ??
-          (_currentSelectedProductValue != 0
+    final int machineRowIndex = lstKeyValueCores.indexWhere(
+      (row) => row.isFixedMachineRow,
+    );
+    final bool shouldShowMachineInMaterials =
+        _isSelectedNewMachineFromWarehouse && machineName.isNotEmpty;
+
+    if (!shouldShowMachineInMaterials) {
+      if (machineRowIndex != -1) {
+        lstKeyValueCores.removeAt(machineRowIndex);
+        _recalculateTotal();
+      }
+      return;
+    }
+
+    final int? selectedMachineProductId = _getSelectedNewMachineProductId() > 0
+        ? _getSelectedNewMachineProductId()
+        : (_currentSelectedProductValue != 0
               ? _listProducts
                     .firstWhere(
                       (e) => e.id == _currentSelectedProductValue,
@@ -930,26 +994,31 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                     .product
                     ?.id
               : null);
-      if (lstKeyValueCores.length < 2) {
-        lstKeyValueCores.add(
-          KeyValue(
-            TextEditingController(text: machineName),
-            TextEditingController(text: defaultPrice),
-            null,
-            null,
-            false,
-            null,
-            selectedMachineProductId,
-          ),
-        );
-      } else {
-        if (lstKeyValueCores[1].key.text != machineName) {
-          lstKeyValueCores[1].key.text = machineName;
-        }
-        lstKeyValueCores[1].productId = selectedMachineProductId;
-        if (lstKeyValueCores[1].value.text.isEmpty) {
-          lstKeyValueCores[1].value.text = defaultPrice;
-        }
+
+    if (machineRowIndex == -1) {
+      final int insertIndex = lstKeyValueCores.isNotEmpty ? 1 : 0;
+      lstKeyValueCores.insert(
+        insertIndex,
+        KeyValue(
+          TextEditingController(text: machineName),
+          TextEditingController(text: defaultPrice),
+          null,
+          [],
+          true,
+          null,
+          selectedMachineProductId,
+          true,
+        ),
+      );
+    } else {
+      lstKeyValueCores[machineRowIndex].isOtherService = true;
+      lstKeyValueCores[machineRowIndex].isFixedMachineRow = true;
+      if (lstKeyValueCores[machineRowIndex].key.text != machineName) {
+        lstKeyValueCores[machineRowIndex].key.text = machineName;
+      }
+      lstKeyValueCores[machineRowIndex].productId = selectedMachineProductId;
+      if (lstKeyValueCores[machineRowIndex].value.text.isEmpty) {
+        lstKeyValueCores[machineRowIndex].value.text = defaultPrice;
       }
     }
   }
@@ -1006,36 +1075,27 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
               KeyValue(
                 TextEditingController(text: defaultCoreName),
                 TextEditingController(text: defaultPrice),
+                null,
+                [],
+                true,
               ),
             );
           } else {
             lstKeyValueCores[0].key.text = defaultCoreName;
+            lstKeyValueCores[0].isOtherService = true;
             if (lstKeyValueCores[0].value.text.isEmpty) {
               lstKeyValueCores[0].value.text = defaultPrice;
             }
           }
           if (_isMachineInstallTask) {
-            final String machineName = _getSelectedMachineName();
-            if (lstKeyValueCores.length < 2) {
-              lstKeyValueCores.add(
-                KeyValue(
-                  TextEditingController(text: machineName),
-                  TextEditingController(text: defaultPrice),
-                ),
-              );
-            } else {
-              if (machineName.isNotEmpty) {
-                lstKeyValueCores[1].key.text = machineName;
-              }
-              if (lstKeyValueCores[1].value.text.isEmpty) {
-                lstKeyValueCores[1].value.text = defaultPrice;
-              }
-            }
-            if (lstKeyValueCores.length > 2 &&
+            _syncSelectedMachineToCoreTable();
+            final int skipCount =
+                lstKeyValueCores.any((e) => e.isFixedMachineRow) ? 2 : 1;
+            if (lstKeyValueCores.length > skipCount &&
                 lstKeyValueCores
-                    .skip(2)
+                    .skip(skipCount)
                     .every((e) => e.key.text.isEmpty && e.value.text.isEmpty)) {
-              lstKeyValueCores.removeRange(2, lstKeyValueCores.length);
+              lstKeyValueCores.removeRange(skipCount, lstKeyValueCores.length);
             }
           } else {
             if (lstKeyValueCores.length > 1 &&
@@ -1045,9 +1105,10 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
               lstKeyValueCores.removeRange(1, lstKeyValueCores.length);
             }
           }
-        } else if (_isCoreConfigTask) {
+        } else {
           for (int i = 0; i < lstKeyValueCores.length; i++) {
-            if (!lstKeyValueCores[i].hasCorePositionSelected) {
+            if (!lstKeyValueCores[i].isOtherService &&
+                !lstKeyValueCores[i].hasCorePositionSelected) {
               lstKeyValueCores[i].selectedCores = [i + 1];
             }
           }
@@ -1061,7 +1122,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
             taskType == 11 ||
             taskType == 12;
         final bool isExcludedFromProductAutoFill =
-            isNewInstall || _bloc.orderDetail?.subType == '1';
+            !_isAssistantFilterInstallTask &&
+            (isNewInstall || _bloc.orderDetail?.subType == '1');
         if (isExcludedFromProductAutoFill) {
           _currentSelectedProductValue = 0;
           if (currentSelectedProductAllValue.text.isEmpty &&
@@ -1338,13 +1400,16 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                   builder: (context) {
                     final bool hasHistoryMachine = _hasHistoryMachine;
                     final bool isNewInstallTask = _isNewInstallTask;
+                    final bool isAssistantInstallTask =
+                        _isAssistantFilterInstallTask;
                     final bool canToggleNewMachine =
                         _canAddNewMachineOnExistingTask;
                     final bool isAddingNewMode = _isSelectedNewMachineMode;
 
                     // Khách cũ (có lịch sử máy): Lắp máy, Lắp lọc tổng (thợ chính), Lắp máy đơn sàn, Lắp máy và thay thế ẩn chọn sp cũ;
+                    // Lắp lọc tổng (thợ phụ): chỉ chọn máy có sẵn của khách (sau khi thợ chính tạo máy mới), không cho thêm máy mới;
                     // các loại công việc khác (đơn bán) mặc định hiện chọn sp cũ và cho phép KTV chuyển sang thêm máy mới nếu cần.
-                    // Khách mới (không có lịch sử máy): ẩn chọn sp cũ, chỉ hiện chọn sp mới.
+                    // Khách mới (không có lịch sử máy): ẩn chọn sp cũ, chỉ hiện chọn sp mới (trừ thợ phụ lắp lọc tổng).
                     final bool hasLockedOldProduct =
                         _hasPreassignedRentProduct &&
                         _currentSelectedProductValue != 0;
@@ -1352,22 +1417,30 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         _hasPreassignedRentProduct &&
                         _currentSelectedProductValue == 0 &&
                         currentSelectedProductAllValue.text.trim().isNotEmpty;
-                    final bool showOldProductField = hasLockedOldProduct
-                        ? true
-                        : (hasLockedNewProduct
-                              ? false
-                              : (hasHistoryMachine &&
-                                    !isNewInstallTask &&
-                                    !isAddingNewMode));
-                    final bool showNewProductField = hasLockedNewProduct
-                        ? true
+                    final bool showOldProductField = isAssistantInstallTask
+                        ? hasHistoryMachine
                         : (hasLockedOldProduct
-                              ? false
-                              : (!hasHistoryMachine ||
-                                    isNewInstallTask ||
-                                    isAddingNewMode));
+                              ? true
+                              : (hasLockedNewProduct
+                                    ? false
+                                    : (hasHistoryMachine &&
+                                          !isNewInstallTask &&
+                                          !isAddingNewMode)));
+                    final bool showNewProductField = isAssistantInstallTask
+                        ? false
+                        : (hasLockedNewProduct
+                              ? true
+                              : (hasLockedOldProduct
+                                    ? false
+                                    : (!hasHistoryMachine ||
+                                          isNewInstallTask ||
+                                          isAddingNewMode)));
+                    final bool showAssistantMissingMachineNotice =
+                        isAssistantInstallTask && !hasHistoryMachine;
 
-                    if (!showOldProductField && !showNewProductField) {
+                    if (!showOldProductField &&
+                        !showNewProductField &&
+                        !showAssistantMissingMachineNotice) {
                       return const SizedBox.shrink();
                     }
 
@@ -1468,6 +1541,42 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                                     style: TextStyle(
                                       fontSize: 12.5,
                                       color: Color(0xFF1E40AF),
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        if (showAssistantMissingMachineNotice)
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 8,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFFBEB),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: const Color(0xFFFDE68A),
+                              ),
+                            ),
+                            child: const Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.warning_amber_rounded,
+                                  size: 17,
+                                  color: Color(0xFFD97706),
+                                ),
+                                SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Khách hàng chưa có máy trong hệ thống. Vui lòng đợi thợ chính tạo đơn lắp máy mới trước rồi chọn máy có sẵn của khách.',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: Color(0xFF92400E),
                                       height: 1.35,
                                     ),
                                   ),
@@ -2118,12 +2227,17 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                       context.showSnackBar('Vui lòng nhập vị trí lắp đặt');
                       return;
                     }
-                    var getProductNew = _listProductsAll.where(
-                      (element) =>
-                          element.name == currentSelectedProductAllValue.text,
-                    );
+                    final int selectedNewProductId =
+                        _getSelectedNewMachineProductId();
+                    if (_isAssistantFilterInstallTask &&
+                        _currentSelectedProductValue == 0) {
+                      context.showSnackBar(
+                        'Vui lòng chọn máy có sẵn của khách (sau khi thợ chính đã tạo máy mới)',
+                      );
+                      return;
+                    }
                     if (_currentSelectedProductValue == 0 &&
-                        getProductNew.isEmpty) {
+                        selectedNewProductId == 0) {
                       context.showSnackBar('Vui lòng chọn sản phẩm');
                       return;
                     }
@@ -2143,8 +2257,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                     List<OrderFilterCoreModel> lst2 = [];
                     for (var item in lstKeyValueCores) {
                       if (item.key.text.isNotEmpty) {
-                        if (_isCoreConfigTask &&
-                            !item.hasCorePositionSelected) {
+                        if (!item.hasCorePositionSelected) {
                           context.showSnackBar(
                             'Vui lòng chọn vị trí lõi / combo cho vật tư ${item.key.text}',
                           );
@@ -2172,9 +2285,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                             name: item.key.text,
                             price: priceValue,
                             quantity: qty,
-                            coreNumber: _isCoreConfigTask
-                                ? item.coreNumberValue
-                                : "0",
+                            coreNumber: item.coreNumberValue,
                             coreProductId: _resolveCoreItemProductId(item),
                           ),
                         );
@@ -2220,7 +2331,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                       }
                     }
 
-                    final bool hasNewProduct = getProductNew.isNotEmpty;
+                    final bool hasNewProduct = selectedNewProductId > 0;
                     final int taskType =
                         int.tryParse(
                           _bloc.taskModel?.type ??
@@ -2241,8 +2352,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                       calculatedSubType = 8;
                     } else if (taskType == 12) {
                       calculatedSubType = 9;
-                    } else if (hasNewProduct &&
-                        (taskType == 4 || taskType == 5)) {
+                    } else if (taskType == 5 ||
+                        (hasNewProduct && taskType == 4)) {
                       calculatedSubType = 1;
                     } else if (_bloc.totalPay != 0) {
                       calculatedSubType = 2;
@@ -2262,8 +2373,11 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                     }
 
                     String? newProductName;
-                    if (hasNewProduct) {
-                      newProductName = getProductNew.first.name;
+                    final ProductModel? selectedNewProduct =
+                        _getSelectedNewMachineProduct();
+                    if (hasNewProduct &&
+                        (selectedNewProduct?.name ?? '').trim().isNotEmpty) {
+                      newProductName = selectedNewProduct!.name!.trim();
                     } else if (currentSelectedProductAllValue.text
                         .trim()
                         .isNotEmpty) {
@@ -2279,9 +2393,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                       addressSP: addressCustomerControllerSP.text,
                       phone: _bloc.taskModel?.customer?.phone ?? '',
                       productId: _currentSelectedProductValue,
-                      newProductId: getProductNew.isNotEmpty
-                          ? getProductNew.first.id
-                          : 0,
+                      newProductId: selectedNewProductId,
                       productName: productName,
                       newProductName: newProductName,
                       subType: calculatedSubType,
@@ -2375,12 +2487,17 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         context.showSnackBar('Vui lòng nhập vị trí lắp đặt');
                         return;
                       }
-                      var getProductNew = _listProductsAll.where(
-                        (element) =>
-                            element.name == currentSelectedProductAllValue.text,
-                      );
+                      final int selectedNewProductId =
+                          _getSelectedNewMachineProductId();
+                      if (_isAssistantFilterInstallTask &&
+                          _currentSelectedProductValue == 0) {
+                        context.showSnackBar(
+                          'Vui lòng chọn máy có sẵn của khách (sau khi thợ chính đã tạo máy mới)',
+                        );
+                        return;
+                      }
                       if (_currentSelectedProductValue == 0 &&
-                          getProductNew.isEmpty) {
+                          selectedNewProductId == 0) {
                         context.showSnackBar('Vui lòng chọn sản phẩm');
                         return;
                       }
@@ -2442,8 +2559,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                       List<OrderFilterCoreModel> lst1 = [];
                       for (var item in lstKeyValueCores) {
                         if (item.key.text.isNotEmpty) {
-                          if (_isCoreConfigTask &&
-                              !item.hasCorePositionSelected) {
+                          if (!item.hasCorePositionSelected) {
                             context.showSnackBar(
                               'Vui lòng chọn vị trí lõi / combo cho vật tư ${item.key.text}',
                             );
@@ -2472,9 +2588,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                               name: item.key.text,
                               price: priceValue,
                               quantity: qty,
-                              coreNumber: _isCoreConfigTask
-                                  ? item.coreNumberValue
-                                  : "0",
+                              coreNumber: item.coreNumberValue,
                               coreProductId: _resolveCoreItemProductId(item),
                             ),
                           );
@@ -2514,7 +2628,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         }
                       }
 
-                      final bool hasNewProduct = getProductNew.isNotEmpty;
+                      final bool hasNewProduct = selectedNewProductId > 0;
                       final int taskType =
                           int.tryParse(
                             _bloc.taskModel?.type ??
@@ -2535,8 +2649,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         subType = 8;
                       } else if (taskType == 12) {
                         subType = 9;
-                      } else if (hasNewProduct &&
-                          (taskType == 4 || taskType == 5)) {
+                      } else if (taskType == 5 ||
+                          (hasNewProduct && taskType == 4)) {
                         subType = 1;
                       } else if (_bloc.totalPay != 0) {
                         subType = 2;
@@ -2576,7 +2690,7 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                       _bloc.add(
                         StaffCreateOrderEvent(
                           _currentSelectedProductValue,
-                          getProductNew.isNotEmpty ? getProductNew.first.id : 0,
+                          selectedNewProductId,
                           lst1,
                           const [],
                           widget.isRent ? 0 : _bloc.total,
@@ -3818,21 +3932,15 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
   }
 
   Widget _itemFilterCoreTable() {
-    if (_isCoreConfigTask) {
-      return Column(
-        children: [
-          _buildCard(
-            padding: EdgeInsets.zero,
-            children: [_tableCoreReplacement()],
-          ),
-          _buildCard(
-            padding: EdgeInsets.zero,
-            children: [_tableOtherServices()],
-          ),
-        ],
-      );
-    }
-    return _buildCard(padding: EdgeInsets.zero, children: [_tableAction()]);
+    return Column(
+      children: [
+        _buildCard(
+          padding: EdgeInsets.zero,
+          children: [_tableCoreReplacement()],
+        ),
+        _buildCard(padding: EdgeInsets.zero, children: [_tableOtherServices()]),
+      ],
+    );
   }
 
   Widget _itemFilterCoreMaintainTable() {
@@ -4122,127 +4230,19 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
         else
           ...List.generate(otherIndices.length, (displayIdx) {
             final int actualIndex = otherIndices[displayIdx];
+            final bool hasDefaultCore = _getDefaultCoreName() != null;
+            final bool isFixedFirstRow = hasDefaultCore && actualIndex == 0;
+            final bool isFixedMachineRow =
+                lstKeyValueCores[actualIndex].isFixedMachineRow;
+            final bool isReadOnlyRow = isFixedFirstRow || isFixedMachineRow;
             return _buildReplacementRowItem(
               actualIndex: actualIndex,
               displayIndex: displayIdx,
               isCoreConfigMode: false,
-              isReadOnlyRow: false,
-              isFixedFirstRow: false,
-              isFixedMachineRow: false,
-              isAccessoryRow: true,
-            );
-          }),
-      ],
-    );
-  }
-
-  Widget _tableAction() {
-    return Column(
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          decoration: const BoxDecoration(
-            color: ColorUtil.bangladeshGreen,
-            borderRadius: BorderRadius.only(
-              topLeft: Radius.circular(16),
-              topRight: Radius.circular(16),
-            ),
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text(
-                "Vật tư thay thế",
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
-                ),
-              ),
-              Row(
-                children: [
-                  GestureDetector(
-                    onTap: () => _scanQrCodeReplacement(isOtherService: false),
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.qr_code_scanner,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  GestureDetector(
-                    onTap: () {
-                      setState(() {
-                        final int nextCoreNum = _getNextAvailableCoreNumber();
-                        final KeyValue newRow = KeyValue(
-                          TextEditingController(),
-                          TextEditingController(),
-                          null,
-                          [nextCoreNum],
-                        );
-                        _applyProductCoreNameToRow(newRow, onlyIfEmpty: true);
-                        lstKeyValueCores.add(newRow);
-                        _syncMaintainScheduleWithReplacementCores();
-                      });
-                    },
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.2),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.add,
-                        color: Colors.white,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        if (lstKeyValueCores.isEmpty)
-          Padding(
-            padding: const EdgeInsets.all(20.0),
-            child: Center(
-              child: Text(
-                "Chưa có vật tư thay thế. Bấm (+) để thêm.",
-                style: TextStyle(fontSize: 13, color: Colors.grey.shade500),
-              ),
-            ),
-          )
-        else
-          ...List.generate(lstKeyValueCores.length, (i) {
-            final int taskType = _currentTaskType;
-            final bool hasDefaultCore =
-                taskType == 4 ||
-                taskType == 5 ||
-                taskType == 7 ||
-                taskType == 8 ||
-                taskType == 9 ||
-                taskType == 10 ||
-                taskType == 11 ||
-                taskType == 12;
-            final bool isFixedFirstRow = hasDefaultCore && i == 0;
-            final bool isFixedMachineRow = _isMachineInstallTask && i == 1;
-            final bool isReadOnlyRow = isFixedFirstRow || isFixedMachineRow;
-            final bool isCoreConfigMode = _isCoreConfigTask && !isReadOnlyRow;
-            return _buildReplacementRowItem(
-              actualIndex: i,
-              displayIndex: i,
-              isCoreConfigMode: isCoreConfigMode,
               isReadOnlyRow: isReadOnlyRow,
               isFixedFirstRow: isFixedFirstRow,
               isFixedMachineRow: isFixedMachineRow,
+              isAccessoryRow: true,
             );
           }),
       ],
@@ -5858,31 +5858,29 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                 }
 
                 if (matchedCore != null) {
-                  if (_isCoreConfigTask) {
-                    final String? scannedCategory =
-                        product.categoryName ??
-                        _ktvWarehouseCategoryByName[matchedCore
-                            .trim()
-                            .toLowerCase()];
-                    if (!isOtherService && !_isCoreCategory(scannedCategory)) {
-                      context.showSnackBar(
-                        "Sản phẩm '$matchedCore' không thuộc danh mục lõi lọc, vui lòng thêm ở mục Phụ kiện / Dịch vụ!",
-                      );
-                      return;
-                    }
-                    if (isOtherService && _isCoreCategory(scannedCategory)) {
-                      context.showSnackBar(
-                        "Sản phẩm '$matchedCore' thuộc danh mục lõi lọc, vui lòng thêm ở mục Lõi lọc thay thế!",
-                      );
-                      return;
-                    }
-                    if (isOtherService &&
-                        _isWaterPurifierCategory(scannedCategory)) {
-                      context.showSnackBar(
-                        "Sản phẩm '$matchedCore' thuộc danh mục máy lọc nước, không thể thêm vào mục Phụ kiện / Dịch vụ!",
-                      );
-                      return;
-                    }
+                  final String? scannedCategory =
+                      product.categoryName ??
+                      _ktvWarehouseCategoryByName[matchedCore
+                          .trim()
+                          .toLowerCase()];
+                  if (!isOtherService && !_isCoreCategory(scannedCategory)) {
+                    context.showSnackBar(
+                      "Sản phẩm '$matchedCore' không thuộc danh mục lõi lọc, vui lòng thêm ở mục Phụ kiện / Dịch vụ!",
+                    );
+                    return;
+                  }
+                  if (isOtherService && _isCoreCategory(scannedCategory)) {
+                    context.showSnackBar(
+                      "Sản phẩm '$matchedCore' thuộc danh mục lõi lọc, vui lòng thêm ở mục Lõi lọc thay thế!",
+                    );
+                    return;
+                  }
+                  if (isOtherService &&
+                      _isWaterPurifierCategory(scannedCategory)) {
+                    context.showSnackBar(
+                      "Sản phẩm '$matchedCore' thuộc danh mục máy lọc nước, không thể thêm vào mục Phụ kiện / Dịch vụ!",
+                    );
+                    return;
                   }
                   final int? scannedProductId =
                       product.id ??
@@ -5890,10 +5888,15 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                           .trim()
                           .toLowerCase()];
                   setState(() {
+                    final bool hasDefaultCore = _getDefaultCoreName() != null;
                     if (isOtherService) {
                       int emptyIndex = -1;
                       for (int i = 0; i < lstKeyValueCores.length; i++) {
-                        if (lstKeyValueCores[i].isOtherService &&
+                        final bool isFixedRow =
+                            (hasDefaultCore && i == 0) ||
+                            lstKeyValueCores[i].isFixedMachineRow;
+                        if (!isFixedRow &&
+                            lstKeyValueCores[i].isOtherService &&
                             lstKeyValueCores[i].key.text.isEmpty) {
                           emptyIndex = i;
                           break;
@@ -5917,16 +5920,13 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
                         );
                       }
                     } else {
-                      final startIndex = _isMachineInstallTask
-                          ? 2
-                          : (_getDefaultCoreName() != null ? 1 : 0);
                       int emptyIndex = -1;
-                      for (
-                        int i = startIndex;
-                        i < lstKeyValueCores.length;
-                        i++
-                      ) {
-                        if (!lstKeyValueCores[i].isOtherService &&
+                      for (int i = 0; i < lstKeyValueCores.length; i++) {
+                        final bool isFixedRow =
+                            (hasDefaultCore && i == 0) ||
+                            lstKeyValueCores[i].isFixedMachineRow;
+                        if (!isFixedRow &&
+                            !lstKeyValueCores[i].isOtherService &&
                             lstKeyValueCores[i].key.text.isEmpty) {
                           emptyIndex = i;
                           break;
@@ -6000,10 +6000,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
   }
 
   void _showCoreSearchSelector(BuildContext context, int index) {
-    final bool isCoreOnlyRow =
-        _isCoreConfigTask && !lstKeyValueCores[index].isOtherService;
-    final bool isOtherServiceRow =
-        _isCoreConfigTask && lstKeyValueCores[index].isOtherService;
+    final bool isCoreOnlyRow = !lstKeyValueCores[index].isOtherService;
+    final bool isOtherServiceRow = lstKeyValueCores[index].isOtherService;
 
     showModalBottomSheet(
       context: context,
@@ -7599,22 +7597,66 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
     return null;
   }
 
+  List<ProductModel> _getWarehouseMachineProducts() {
+    final List<ProductModel> result = [];
+    for (final name in _ktvWarehouseMachineItems) {
+      final String normalized = name.trim().toLowerCase();
+      final int? whProductId = _ktvWarehouseProductIdByName[normalized];
+      ProductModel? matched;
+      for (final p in _listProductsAll) {
+        if ((whProductId != null && whProductId > 0 && p.id == whProductId) ||
+            (p.name ?? '').trim().toLowerCase() == normalized) {
+          matched = p;
+          break;
+        }
+      }
+      if (matched != null) {
+        result.add(matched);
+      } else {
+        result.add(
+          ProductModel(
+            id: whProductId,
+            name: name,
+            categoryName: _ktvWarehouseCategoryByName[normalized],
+          ),
+        );
+      }
+    }
+    return result;
+  }
+
   Widget _selectNewProduct() {
     final ProductModel? selectedProduct = _getSelectedNewMachineProduct();
     final String selectedText = currentSelectedProductAllValue.text.trim();
     final int? coreCount = selectedProduct?.productFilterCores?.length;
     final bool isLocked = _hasPreassignedRentProduct && selectedText.isNotEmpty;
+    final String? selectedSubtitle =
+        (_isMachineInstallTask && selectedText.isNotEmpty)
+        ? (_isSelectedNewMachineFromWarehouse
+              ? 'Kho cá nhân KTV (có lưu xuống vật tư)'
+              : 'Danh sách hệ thống (không lưu xuống vật tư)')
+        : null;
 
     return _buildProductSelectorTrigger(
-      leadingIcon: Icons.add_box_outlined,
-      placeholder: 'Tìm và chọn sản phẩm thêm mới...',
+      leadingIcon: _isMachineInstallTask
+          ? Icons.warehouse_outlined
+          : Icons.add_box_outlined,
+      placeholder: _isMachineInstallTask
+          ? 'Chọn máy từ kho cá nhân KTV...'
+          : 'Tìm và chọn sản phẩm thêm mới...',
       selectedTitle: selectedText.isNotEmpty ? selectedText : null,
+      selectedSubtitle: selectedSubtitle,
       coreCount: coreCount,
       isLocked: isLocked,
-      isLoading: _bloc.isLoadingProducts || _bloc.isLoadingProductsAll,
+      isLoading:
+          _bloc.isLoadingProducts ||
+          _bloc.isLoadingProductsAll ||
+          (_isMachineInstallTask && _isLoadingWarehouse),
       onTap: _showNewProductPickerSheet,
       onClear: (selectedText.isNotEmpty && !isLocked)
           ? () {
+              _isSelectedNewMachineFromWarehouse = false;
+              _hasUserSelectedNewMachineSource = false;
               currentSelectedProductAllValue.clear();
               _syncSelectedMachineToCoreTable();
               setState(() {});
@@ -7624,6 +7666,219 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
   }
 
   void _showNewProductPickerSheet() {
+    if (_isMachineInstallTask) {
+      _showWarehouseMachinePickerSheet();
+      return;
+    }
+    _showSystemNewProductPickerSheet(allowBackToWarehouse: false);
+  }
+
+  void _showWarehouseMachinePickerSheet() {
+    final List<ProductModel> warehouseProducts = _getWarehouseMachineProducts();
+    final String currentSelectedName = currentSelectedProductAllValue.text
+        .trim();
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return _SearchableProductSheet<ProductModel>(
+          title: 'Chọn máy từ kho cá nhân',
+          searchHint: 'Tìm máy lọc nước, ion kiềm, lọc tổng trong kho...',
+          items: warehouseProducts,
+          initialHeightFactor: 0.85,
+          autofocus: warehouseProducts.isNotEmpty,
+          matchesQuery: (sv, normalizedQuery) {
+            final name = _normalizeSearchText(sv.name ?? '');
+            final category = _normalizeSearchText(
+              _ktvWarehouseCategoryByName[(sv.name ?? '')
+                      .trim()
+                      .toLowerCase()] ??
+                  sv.categoryName ??
+                  '',
+            );
+            return name.contains(normalizedQuery) ||
+                category.contains(normalizedQuery);
+          },
+          normalizeText: _normalizeSearchText,
+          bottomAction: SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              onPressed: () {
+                Navigator.pop(sheetContext);
+                _showSystemNewProductPickerSheet(allowBackToWarehouse: true);
+              },
+              icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+              label: const Text(
+                'Không có trong kho? Chọn từ danh sách hệ thống',
+                style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: ColorUtil.bangladeshGreen,
+                side: BorderSide(
+                  color: ColorUtil.bangladeshGreen.withValues(alpha: 0.55),
+                ),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+          itemBuilder: (context, sv) {
+            final String name = (sv.name ?? '').trim();
+            final String normalizedKey = name.toLowerCase();
+            final bool isSelected =
+                _isSelectedNewMachineFromWarehouse &&
+                name.isNotEmpty &&
+                name.toLowerCase() == currentSelectedName.toLowerCase();
+            final int coresLen = sv.productFilterCores?.length ?? 0;
+            final String categoryName =
+                _ktvWarehouseCategoryByName[normalizedKey] ??
+                (sv.categoryName ?? '').trim();
+            final int? stockQty = _ktvWarehouseQtyByName[normalizedKey];
+
+            return Material(
+              color: isSelected ? const Color(0xFFF0FDF4) : Colors.white,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                onTap: () {
+                  _hasUserSelectedNewMachineSource = true;
+                  _isSelectedNewMachineFromWarehouse = true;
+                  currentSelectedProductAllValue.text = name;
+                  _syncSelectedMachineToCoreTable();
+                  _autoFillReplacementCoreNames(onlyIfEmpty: false);
+                  setState(() {});
+                  Navigator.pop(sheetContext);
+                },
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: isSelected
+                          ? ColorUtil.bangladeshGreen
+                          : Colors.grey.shade200,
+                      width: isSelected ? 1.4 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              name,
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                                color: isSelected
+                                    ? ColorUtil.bangladeshGreen
+                                    : ColorUtil.raisinBlack,
+                                height: 1.3,
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              children: [
+                                if (categoryName.isNotEmpty)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFEFF6FF),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      categoryName,
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFF1D4ED8),
+                                      ),
+                                    ),
+                                  ),
+                                if (stockQty != null)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFFEF3C7),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      'Tồn kho: $stockQty',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: Color(0xFFB45309),
+                                      ),
+                                    ),
+                                  ),
+                                if (coresLen > 0)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: ColorUtil.bangladeshGreen
+                                          .withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      '$coresLen lõi lọc',
+                                      style: const TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                        color: ColorUtil.bangladeshGreen,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      if (isSelected)
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          color: ColorUtil.bangladeshGreen,
+                          size: 22,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _showSystemNewProductPickerSheet({required bool allowBackToWarehouse}) {
     final List<ProductModel> allProducts = _listProductsAll
         .where((sv) => (sv.name ?? '').trim().isNotEmpty)
         .toList();
@@ -7639,7 +7894,9 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
       ),
       builder: (sheetContext) {
         return _SearchableProductSheet<ProductModel>(
-          title: 'Chọn sản phẩm thêm mới',
+          title: allowBackToWarehouse
+              ? 'Chọn máy từ danh sách hệ thống'
+              : 'Chọn sản phẩm thêm mới',
           searchHint: 'Nhập tên sản phẩm để tìm kiếm...',
           items: allProducts,
           initialHeightFactor: 0.85,
@@ -7649,10 +7906,47 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
             return name.contains(normalizedQuery);
           },
           normalizeText: _normalizeSearchText,
+          bottomAction: allowBackToWarehouse
+              ? SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(sheetContext);
+                      _showWarehouseMachinePickerSheet();
+                    },
+                    icon: const Icon(Icons.warehouse_outlined, size: 18),
+                    label: const Text(
+                      'Quay lại chọn từ kho cá nhân KTV',
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: ColorUtil.bangladeshGreen,
+                      side: BorderSide(
+                        color: ColorUtil.bangladeshGreen.withValues(
+                          alpha: 0.55,
+                        ),
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 12,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  ),
+                )
+              : null,
           itemBuilder: (context, sv) {
             final String name = (sv.name ?? '').trim();
             final bool isSelected =
-                name.isNotEmpty && name == currentSelectedName;
+                (!_isMachineInstallTask ||
+                    !_isSelectedNewMachineFromWarehouse) &&
+                name.isNotEmpty &&
+                name == currentSelectedName;
             final int coresLen = sv.productFilterCores?.length ?? 0;
 
             return Material(
@@ -7660,6 +7954,8 @@ class _StaffNewOrderScreen extends State<StaffNewOrderScreen> {
               borderRadius: BorderRadius.circular(12),
               child: InkWell(
                 onTap: () {
+                  _hasUserSelectedNewMachineSource = true;
+                  _isSelectedNewMachineFromWarehouse = false;
                   currentSelectedProductAllValue.text = name;
                   _syncSelectedMachineToCoreTable();
                   _autoFillReplacementCoreNames(onlyIfEmpty: false);
@@ -7942,6 +8238,7 @@ class KeyValue {
   bool isOtherService;
   String? replaceDate;
   int? productId;
+  bool isFixedMachineRow;
 
   //late TextEditingController selectedDate;
   KeyValue(
@@ -7952,6 +8249,7 @@ class KeyValue {
     this.isOtherService = false,
     this.replaceDate,
     this.productId,
+    this.isFixedMachineRow = false,
   ]) : selectedCores = selectedCores ?? [] {
     this.quantity = quantity ?? TextEditingController(text: "1");
   }

@@ -64,9 +64,6 @@ class _ServiceScreenState extends State<StaffServiceScreen> {
   late TextEditingController addressSPRequestTxtController;
 
   late TextEditingController _addressTextController;
-  late TextEditingController _customServiceNameController;
-
-  bool get _isOtherServiceSelected => _currentSelectedValue == '6';
 
   String _currentText = '';
   location_dart.LocationData? locationData;
@@ -101,7 +98,6 @@ class _ServiceScreenState extends State<StaffServiceScreen> {
     describeRequestTxtController = TextEditingController();
     _nameTextController = TextEditingController();
     _addressTextController = TextEditingController();
-    _customServiceNameController = TextEditingController();
     addressSPRequestTxtController = TextEditingController();
     service = LocaNotificationService.instance;
     service.initialize();
@@ -151,7 +147,6 @@ class _ServiceScreenState extends State<StaffServiceScreen> {
     describeRequestTxtController.dispose();
     _nameTextController.dispose();
     _addressTextController.dispose();
-    _customServiceNameController.dispose();
     customerController.dispose();
     addressSPRequestTxtController.dispose();
     super.dispose();
@@ -195,9 +190,6 @@ class _ServiceScreenState extends State<StaffServiceScreen> {
     if (state is StaffServiceScreenChangeTypeServiceState) {
       setState(() {
         _currentSelectedValue = state.typeService;
-        if (!_isOtherServiceSelected) {
-          _customServiceNameController.clear();
-        }
       });
     }
 
@@ -339,10 +331,6 @@ class _ServiceScreenState extends State<StaffServiceScreen> {
           _buildOrderTypeDropdown(),
           const SizedBox(height: 16),
           _buildDropdownField(),
-          if (_isOtherServiceSelected) ...[
-            const SizedBox(height: 16),
-            _buildCustomServiceNameField(),
-          ],
           const SizedBox(height: 16),
           _buildLongDistanceSwitch(),
           const SizedBox(height: 16),
@@ -417,48 +405,6 @@ class _ServiceScreenState extends State<StaffServiceScreen> {
           ),
         );
       }).toList(),
-    );
-  }
-
-  Widget _buildCustomServiceNameField() {
-    return TextField(
-      controller: _customServiceNameController,
-      style: const TextStyle(fontSize: 14, color: ColorUtil.raisinBlack),
-      decoration: InputDecoration(
-        labelText: 'Tên dịch vụ khác',
-        hintText: 'Nhập tên dịch vụ...',
-        labelStyle: TextStyle(
-          color: ColorUtil.bangladeshGreen.withValues(alpha: 0.8),
-          fontSize: 14,
-          fontWeight: FontWeight.w500,
-        ),
-        hintStyle: const TextStyle(
-          color: ColorUtil.silverChalice,
-          fontSize: 14,
-        ),
-        filled: true,
-        fillColor: Colors.grey.shade50,
-        prefixIcon: const Icon(
-          Icons.edit_note_rounded,
-          color: ColorUtil.bangladeshGreen,
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.grey.shade200, width: 1.5),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(
-            color: ColorUtil.bangladeshGreen,
-            width: 1.5,
-          ),
-        ),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-      ),
     );
   }
 
@@ -576,7 +522,6 @@ class _ServiceScreenState extends State<StaffServiceScreen> {
             );
             if (!exists && _listService.isNotEmpty) {
               _currentSelectedValue = _listService.first.id.toString();
-              _customServiceNameController.clear();
             }
             _resetSelectedProductIfHidden();
           });
@@ -1760,18 +1705,9 @@ class _ServiceScreenState extends State<StaffServiceScreen> {
       return;
     }
     String? serviceName;
-    if (_isOtherServiceSelected) {
-      final customName = _customServiceNameController.text.trim();
-      if (customName.isEmpty) {
-        context.showSnackBar("Vui lòng nhập tên dịch vụ khác!");
-        return;
-      }
-      serviceName = customName;
-    } else {
-      for (var i in _listService) {
-        if (i.id == int.parse(_currentSelectedValue ?? "1")) {
-          serviceName = i.name;
-        }
+    for (var i in _listService) {
+      if (i.id == int.parse(_currentSelectedValue ?? "1")) {
+        serviceName = i.name;
       }
     }
     var orderDetailId = _listProducts

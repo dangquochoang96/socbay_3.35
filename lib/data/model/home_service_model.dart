@@ -163,12 +163,6 @@ class HomeServiceModel {
       name: 'Chuyển máy',
     ),
     HomeServiceModel(
-      id: 6,
-      image: Images.iconAdvise,
-      des: 'Khác',
-      name: 'Khác',
-    ),
-    HomeServiceModel(
       id: 7,
       image: Images.iconAdvise,
       des: 'Hỗ trợ Online',
@@ -237,12 +231,6 @@ class HomeServiceModel {
       name: 'Chuyển máy',
     ),
     HomeServiceModel(
-      id: 6,
-      image: Images.iconAdvise,
-      des: 'Khác',
-      name: 'Khác',
-    ),
-    HomeServiceModel(
       id: 7,
       image: Images.iconAdvise,
       des: 'Hỗ trợ online',
@@ -286,12 +274,6 @@ class HomeServiceModel {
         image: Images.iconAdvise,
         des: 'Chuyển máy',
         name: 'Chuyển máy',
-      ),
-      HomeServiceModel(
-        id: 6,
-        image: Images.iconAdvise,
-        des: 'Khác',
-        name: 'Khác',
       ),
       HomeServiceModel(
         id: 7,
